@@ -571,7 +571,9 @@ export function AdminMatchesPage() {
         head: [["Date & time", "Fixture / entry", "Type", "Tournament", "Venue / ground", "Status"]],
         body: visible.map((match) => [
           scheduleLabel(match.scheduledAt),
-          fixtureTitle(match),
+          match.homeTeamName || match.awayTeamName
+            ? `${match.homeTeamName ?? "TBC"} vs ${match.awayTeamName ?? "TBC"}`
+            : fixtureTitle(match),
           entryLabel(match.entryType),
           tournamentName(match.tournamentId),
           match.location ?? match.venueName ?? "TBA",
