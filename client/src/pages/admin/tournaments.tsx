@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, ImagePlus, Loader2, MapPin, MoreVertical, Pencil, Plus, Search, Trash2, Trophy, Users, X } from "lucide-react";
+import { AlertCircle, CalendarDays, ChevronLeft, ChevronRight, ImagePlus, Loader2, MoreVertical, Pencil, Plus, Search, Trash2, Trophy, Users, X } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 import {
@@ -427,12 +427,11 @@ export function AdminTournamentsPage() {
         </div>
       ) : (
         <div className="mt-5">
-          <div className="hidden items-center gap-4 px-5 pb-1 text-xs text-ink-soft xl:grid xl:grid-cols-[minmax(0,1.5fr)_100px_minmax(0,1.25fr)_80px_minmax(0,0.9fr)_100px_96px]">
+          <div className="hidden items-center gap-4 px-5 pb-1 text-xs text-ink-soft xl:grid xl:grid-cols-[minmax(0,1.5fr)_100px_minmax(0,1.25fr)_80px_100px_96px]">
             <span>Tournament</span>
             <span>Category</span>
             <span>Duration</span>
             <span>Teams</span>
-            <span>Venue</span>
             <span>Status</span>
             <span className="text-right">Actions</span>
           </div>
@@ -448,7 +447,6 @@ export function AdminTournamentsPage() {
               const duration =
                 tournament.durationLabel?.trim() ||
                 formatDateRange(tournament.startDate, tournament.endDate);
-              const venue = tournament.venueName ?? tournament.groundName ?? "TBA";
               return (
                 <article key={tournament.id} className={cn(adminCardClass, "p-4 xl:px-5 xl:py-4")}>
                   {/* Mobile / tablet card */}
@@ -533,18 +531,17 @@ export function AdminTournamentsPage() {
                     </div>
                   </div>
 
-                  <div className="mt-2.5 grid grid-cols-3 xl:hidden">
+                  <div className="mt-2.5 grid grid-cols-2 xl:hidden">
                     <TournamentMeta className="pr-2" icon={CalendarDays} primary={duration} />
                     <TournamentMeta
-                      className="border-l border-line px-2"
+                      className="border-l border-line pl-2"
                       icon={Users}
                       primary={tournament.maxTeams ? `${tournament.maxTeams} Teams` : "—"}
                     />
-                    <TournamentMeta className="border-l border-line pl-2" icon={MapPin} primary={venue} />
                   </div>
 
                   {/* Desktop row */}
-                  <div className="hidden xl:grid xl:grid-cols-[minmax(0,1.5fr)_100px_minmax(0,1.25fr)_80px_minmax(0,0.9fr)_100px_96px] xl:items-center xl:gap-4">
+                  <div className="hidden xl:grid xl:grid-cols-[minmax(0,1.5fr)_100px_minmax(0,1.25fr)_80px_100px_96px] xl:items-center xl:gap-4">
                     <div className="flex min-w-0 items-center gap-3">
                       <img
                         src={tournament.imageUrl || tournamentImage(tournament.slug, tournament.name)}
@@ -573,10 +570,6 @@ export function AdminTournamentsPage() {
                     <div className="flex items-center gap-2 text-sm text-ink-soft">
                       <Users className="h-4 w-4 shrink-0" />
                       <span className="tabular-nums">{tournament.maxTeams ?? "—"}</span>
-                    </div>
-                    <div className="flex min-w-0 items-center gap-2 text-sm text-ink-soft">
-                      <MapPin className="h-4 w-4 shrink-0" />
-                      <span className="truncate">{venue}</span>
                     </div>
                     <span
                       className={cn(

@@ -253,6 +253,13 @@ export function AdminMatchesPage() {
         matchesGround &&
         matchesQuery
       );
+    }).sort((a, b) => {
+      const time = (value: string | null) => {
+        if (!value) return Number.POSITIVE_INFINITY;
+        const parsed = new Date(value).getTime();
+        return Number.isNaN(parsed) ? Number.POSITIVE_INFINITY : parsed;
+      };
+      return time(a.scheduledAt) - time(b.scheduledAt);
     });
   }, [
     matches,
@@ -530,21 +537,92 @@ export function AdminMatchesPage() {
         import("jspdf-autotable"),
       ]);
 
+      const logoData = await new Promise<string | null>((resolve) => {
+        const image = new Image();
+        image.onload = () => {
+          const targetWidth = 488;
+          const canvas = document.createElement("canvas");
+          canvas.width = targetWidth;
+          canvas.height = Math.round((image.height / image.width) * targetWidth);
+          const context = canvas.getContext("2d");
+          if (!context) {
+            resolve(null);
+            return;
+          }
+          context.drawImage(image, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL("image/png"));
+        };
+        image.onerror = () => resolve(null);
+        image.src = "/brand/acticos-sports-events-light.png";
+      });
+
       const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
       const pageWidth = doc.internal.pageSize.getWidth();
       const pageHeight = doc.internal.pageSize.getHeight();
       const generatedAt = new Date();
       const generatedLabel = formatDateTime(generatedAt.toISOString());
+      const ink: [number, number, number] = [10, 10, 10];
+      const lime: [number, number, number] = [183, 242, 77];
+      const muted: [number, number, number] = [91, 91, 87];
 
-      doc.setFontSize(18);
-      doc.setTextColor(10, 10, 10);
-      doc.text("ACTICOS Sports and Events", 40, 42);
-      doc.setFontSize(13);
-      doc.text("Matches & Schedule", 40, 64);
-      doc.setFontSize(9);
-      doc.setTextColor(91, 91, 87);
-      doc.text(`Generated: ${generatedLabel}`, 40, 82);
-      doc.text(`Total fixtures: ${visible.length}`, 40, 96);
+      // Branded header band
+      doc.setFillColor(...ink);
+      doc.rect(0, 0, pageWidth, 96, "F");
+      doc.setFillColor(...lime);
+      doc.rect(0, 96, pageWidth, 4, "F");
+
+      if (logoData) {
+        doc.addImage(logoData, "PNG", 40, 28, 122, 35);
+      } else {
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(20);
+        doc.setTextColor(255, 255, 255);
+        doc.text("ACTICOS", 40, 48);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7);
+        doc.setTextColor(...lime);
+        doc.text("S P O R T S   A N D   E V E N T S", 40, 60);
+      }
+
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.setTextColor(255, 255, 255);
+      doc.text("Matches & Schedule", pageWidth - 40, 44, { align: "right" });
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(200, 200, 200);
+      doc.text(`Generated ${generatedLabel}`, pageWidth - 40, 60, { align: "right" });
+      doc.setTextColor(...lime);
+      doc.text(`${visible.length} fixtures`, pageWidth - 40, 74, { align: "right" });
+
+      const upcomingCount = visible.filter(
+        (match) => match.status === "upcoming" || match.status === "scheduled",
+      ).length;
+      const liveCount = visible.filter((match) => match.status === "live").length;
+      const completedCount = visible.filter((match) => match.status === "completed").length;
+
+      // Summary strip
+      let cursor = 118;
+      doc.setFillColor(246, 246, 244);
+      doc.roundedRect(40, cursor, pageWidth - 80, 48, 6, 6, "F");
+      const statWidth = (pageWidth - 80) / 4;
+      [
+        { label: "Total fixtures", value: visible.length },
+        { label: "Upcoming", value: upcomingCount },
+        { label: "Live", value: liveCount },
+        { label: "Completed", value: completedCount },
+      ].forEach((stat, index) => {
+        const x = 56 + index * statWidth;
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(16);
+        doc.setTextColor(...ink);
+        doc.text(String(stat.value), x, cursor + 22);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
+        doc.setTextColor(...muted);
+        doc.text(stat.label, x, cursor + 37);
+      });
+      cursor += 48 + 18;
 
       const tournamentLabel =
         tournamentFilter === "all"
@@ -563,12 +641,16 @@ export function AdminMatchesPage() {
         groundFilter ? `Ground: ${groundFilter}` : null,
         query ? `Search: ${query}` : null,
       ].filter(Boolean) as string[];
-      const filterText = doc.splitTextToSize(filterBits.join(" · "), pageWidth - 80);
-      doc.text(filterText, 40, 112);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8);
+      doc.setTextColor(...muted);
+      const filterText = doc.splitTextToSize(`Filters · ${filterBits.join(" · ")}`, pageWidth - 80);
+      doc.text(filterText, 40, cursor);
+      cursor += filterText.length * 10 + 10;
 
       autoTable(doc, {
-        startY: 112 + filterText.length * 12 + 8,
-        head: [["Date & time", "Fixture / entry", "Type", "Tournament", "Venue / ground", "Status"]],
+        startY: cursor,
+        head: [["Date & time", "Fixture", "Type", "Tournament", "Venue", "Status"]],
         body: visible.map((match) => [
           scheduleLabel(match.scheduledAt),
           match.homeTeamName || match.awayTeamName
@@ -579,32 +661,83 @@ export function AdminMatchesPage() {
           match.location ?? match.venueName ?? "TBA",
           titleCase(match.status),
         ]),
-        styles: { fontSize: 8, cellPadding: 4, overflow: "linebreak", valign: "middle" },
-        headStyles: { fillColor: [10, 10, 10], textColor: [255, 255, 255], fontStyle: "bold" },
-        alternateRowStyles: { fillColor: [246, 246, 244] },
-        columnStyles: {
-          0: { cellWidth: 105 },
-          1: { cellWidth: 215 },
-          2: { cellWidth: 55 },
-          3: { cellWidth: 120 },
-          4: { cellWidth: 160 },
-          5: { cellWidth: 70 },
+        theme: "plain",
+        styles: {
+          font: "helvetica",
+          fontSize: 8,
+          cellPadding: { top: 7, right: 6, bottom: 7, left: 6 },
+          textColor: [40, 40, 40],
+          overflow: "linebreak",
+          valign: "middle",
         },
-        margin: { left: 40, right: 40 },
-        didDrawPage: () => {
-          doc.setFontSize(8);
-          doc.setTextColor(120, 120, 115);
-          doc.text(`Generated ${generatedLabel}`, 40, pageHeight - 18);
-          doc.text("ACTICOS Sports and Events", pageWidth - 40, pageHeight - 18, { align: "right" });
+        headStyles: {
+          fillColor: ink,
+          textColor: [255, 255, 255],
+          fontStyle: "bold",
+          fontSize: 7.5,
+          cellPadding: { top: 7, right: 6, bottom: 7, left: 6 },
+        },
+        alternateRowStyles: { fillColor: [250, 250, 248] },
+        columnStyles: {
+          0: { cellWidth: 115 },
+          1: { cellWidth: 225 },
+          2: { cellWidth: 50 },
+          3: { cellWidth: 135 },
+          4: { cellWidth: 165 },
+          5: { cellWidth: 72 },
+        },
+        margin: { top: 52, left: 40, right: 40, bottom: 46 },
+        didParseCell: (data) => {
+          if (data.section === "body" && data.column.index === 5) {
+            const status = String(data.cell.raw).toLowerCase();
+            if (status === "live") data.cell.styles.textColor = [200, 30, 30];
+            else if (status === "completed") data.cell.styles.textColor = [22, 128, 61];
+            else if (status === "cancelled" || status === "postponed" || status === "archived") {
+              data.cell.styles.textColor = [120, 120, 115];
+            }
+          }
+        },
+        didDrawCell: (data) => {
+          if (data.section === "body") {
+            doc.setDrawColor(231, 231, 227);
+            doc.setLineWidth(0.4);
+            doc.line(
+              data.cell.x,
+              data.cell.y + data.cell.height,
+              data.cell.x + data.cell.width,
+              data.cell.y + data.cell.height,
+            );
+          }
+        },
+        didDrawPage: (data) => {
+          if (data.pageNumber > 1) {
+            doc.setFont("helvetica", "bold");
+            doc.setFontSize(9);
+            doc.setTextColor(...ink);
+            doc.text("ACTICOS · Matches & Schedule", 40, 30);
+            doc.setFont("helvetica", "normal");
+            doc.setFontSize(7.5);
+            doc.setTextColor(120, 120, 115);
+            doc.text(generatedLabel, pageWidth - 40, 30, { align: "right" });
+            doc.setDrawColor(231, 231, 227);
+            doc.setLineWidth(0.5);
+            doc.line(40, 38, pageWidth - 40, 38);
+          }
         },
       });
 
       const pageCount = doc.getNumberOfPages();
       for (let page = 1; page <= pageCount; page += 1) {
         doc.setPage(page);
-        doc.setFontSize(8);
+        doc.setDrawColor(231, 231, 227);
+        doc.setLineWidth(0.5);
+        doc.line(40, pageHeight - 32, pageWidth - 40, pageHeight - 32);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(7.5);
         doc.setTextColor(120, 120, 115);
-        doc.text(`Page ${page} of ${pageCount}`, pageWidth / 2, pageHeight - 18, { align: "center" });
+        doc.text("ACTICOS Sports and Events", 40, pageHeight - 18);
+        doc.text(`Generated ${generatedLabel}`, pageWidth / 2, pageHeight - 18, { align: "center" });
+        doc.text(`Page ${page} of ${pageCount}`, pageWidth - 40, pageHeight - 18, { align: "right" });
       }
 
       const stamp = generatedAt.toISOString().slice(0, 16).replace(/[:T]/g, "-");
