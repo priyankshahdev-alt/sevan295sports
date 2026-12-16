@@ -40,7 +40,7 @@ export function ClientsPage() {
         </Container>
 
         <div className="mt-12 sm:mt-14">
-          <div className="logo-marquee relative overflow-hidden motion-reduce:hidden">
+          <div className="logo-marquee relative overflow-hidden">
             <div className="logo-marquee-track flex w-max">
               {[0, 1].map((setIndex) => (
                 <div
@@ -70,24 +70,6 @@ export function ClientsPage() {
               ))}
             </div>
           </div>
-
-          <Container className="hidden motion-reduce:block">
-            <div className="grid grid-cols-2 place-items-center gap-x-8 gap-y-10 sm:grid-cols-3 lg:grid-cols-4">
-              {clients.map((client) => (
-                <img
-                  key={client.name}
-                  src={client.logo}
-                  alt={`${client.name} logo`}
-                  loading="lazy"
-                  style={{
-                    maxWidth: `min(100%, ${Math.min(300, Math.round(client.maxWidth * 1.35))}px)`,
-                    maxHeight: `${Math.min(112, Math.round(client.maxHeight * 1.5))}px`,
-                  }}
-                  className="h-auto w-auto object-contain"
-                />
-              ))}
-            </div>
-          </Container>
         </div>
       </section>
 

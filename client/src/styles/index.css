@@ -178,8 +178,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .marquee-track,
-  .logo-marquee-track {
+  .marquee-track {
     animation: none;
   }
   *,
@@ -189,5 +188,9 @@
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
     scroll-behavior: auto !important;
+  }
+  /* Keep the client logo strip scrolling even when OS animations are reduced. */
+  .logo-marquee-track {
+    animation: ticker 52s linear infinite !important;
   }
 }
