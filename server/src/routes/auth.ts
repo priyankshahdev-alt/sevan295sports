@@ -84,51 +84,67 @@ authRoutes.post("/register", authRateLimit, zValidator("json", registerSchema), 
   );
 });
 
-authRoutes.post("/login", authRateLimit, zValidator("json", loginSchema), async (c) => {
-  const payload = c.req.valid("json");
-  const db = createDb(c.env.DB);
-  const email = payload.email.toLowerCase();
+authRoutes.post(
+  "/login",
+  authRateLimit,
+  zValidator("json", loginSchema, (result, c) => {
+    if (!result.success) {
+      const issue = result.error.issues[0];
+      return c.json(
+        {
+          success: false,
+          error: { message: issue?.message || "Enter a valid email address and password" },
+        },
+        400,
+      );
+    }
+  }),
+  async (c) => {
+    const payload = c.req.valid("json");
+    const db = createDb(c.env.DB);
+    const email = payload.email.trim().toLowerCase();
 
-  const user = await db.select().from(users).where(eq(users.email, email)).limit(1).then((rows) => rows[0]);
-  if (!user || !user.isActive) {
-    return c.json({ success: false, error: { message: "Invalid email or password" } }, 401);
-  }
+    const user = await db.select().from(users).where(eq(users.email, email)).limit(1).then((rows) => rows[0]);
+    if (!user || !user.isActive) {
+      return c.json({ success: false, error: { message: "Invalid email or password" } }, 401);
+    }
 
-  const passwordOk = await verifyPassword(payload.password, user.passwordHash);
-  if (!passwordOk) {
-    return c.json({ success: false, error: { message: "Invalid email or password" } }, 401);
-  }
+    const passwordOk = await verifyPassword(payload.password, user.passwordHash);
+    if (!passwordOk) {
+      return c.json({ success: false, error: { message: "Invalid email or password" } }, 401);
+    }
 
-  const roleRows = await db
-    .select({ key: roles.key })
-    .from(userRoles)
-    .innerJoin(roles, eq(userRoles.roleId, roles.id))
-    .where(eq(userRoles.userId, user.id))
-    .execute();
-  const roleKeys = roleRows.map((row) => row.key);
+    const roleRows = await db
+      .select({ key: roles.key })
+      .from(userRoles)
+      .innerJoin(roles, eq(userRoles.roleId, roles.id))
+      .where(eq(userRoles.userId, user.id))
+      .execute();
+    const roleKeys = roleRows.map((row) => row.key);
 
-  const token = await signToken(c.env.JWT_SECRET, {
-    id: user.id,
-    email: user.email,
-    name: user.name,
-    roles: roleKeys,
-  });
+    const token = await signToken(c.env.JWT_SECRET, {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      roles: roleKeys,
+    });
 
-  return c.json({
-    success: true,
-    data: {
-      token,
-      user: {
-        id: user.id,
-        name: user.name,
-        email: user.email,
-        phone: user.phone,
-        avatarUrl: user.avatarUrl,
-        roles: roleKeys,
+    return c.json({
+      success: true,
+      data: {
+        token,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          phone: user.phone,
+          avatarUrl: user.avatarUrl,
+          roles: roleKeys,
+        },
       },
-    },
-  });
-});
+    });
+  },
+);
 
 authRoutes.get("/me", requireAuth, async (c) => {
   const authUser = c.get("user");

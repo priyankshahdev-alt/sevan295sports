@@ -1,4 +1,4 @@
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, ShieldCheck, UserRound } from "lucide-react";
+import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
@@ -17,7 +17,7 @@ export function AdminLoginPage() {
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from;
 
-  const [adminId, setAdminId] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [remember, setRemember] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -28,9 +28,18 @@ export function AdminLoginPage() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError(null);
+    const trimmedEmail = email.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setError("Enter a valid email address, for example admin@seven295sports.com.");
+      return;
+    }
+    if (!password) {
+      setError("Enter your password.");
+      return;
+    }
     setSubmitting(true);
     try {
-      const user = await login(adminId.trim(), password, remember);
+      const user = await login(trimmedEmail, password, remember);
       if (!user.roles.some(isStaffRole)) {
         logout();
         setError("This account does not have admin access. Please use the user login instead.");
@@ -76,20 +85,21 @@ export function AdminLoginPage() {
         </div>
       ) : null}
 
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <form className="space-y-4" onSubmit={handleSubmit} noValidate>
         <div>
-          <label htmlFor="adminId" className="mb-1.5 block text-xs font-semibold text-ink">
-            Admin ID or email
+          <label htmlFor="adminEmail" className="mb-1.5 block text-xs font-semibold text-ink">
+            Email address
           </label>
           <div className="relative">
-            <UserRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
+            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
             <input
-              id="adminId"
+              id="adminEmail"
+              type="email"
               required
-              value={adminId}
-              onChange={(event) => setAdminId(event.target.value)}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               placeholder="admin@seven295sports.com"
-              autoComplete="username"
+              autoComplete="email"
               className={fieldClass}
             />
           </div>

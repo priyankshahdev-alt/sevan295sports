@@ -69,7 +69,8 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw new ApiError("Unable to complete request right now.", 0);
   }
 
-  let payload: { success?: boolean; data?: T; error?: { message?: string } } | null = null;
+  type ErrorBody = { message?: string; issues?: { message?: string }[] } | string;
+  let payload: { success?: boolean; data?: T; error?: ErrorBody } | null = null;
   try {
     payload = await response.json();
   } catch {
@@ -77,7 +78,14 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   }
 
   if (!response.ok || payload?.success === false) {
-    throw new ApiError(payload?.error?.message ?? `Request failed (${response.status})`, response.status);
+    const error = payload?.error;
+    const issueMessage = typeof error === "object" ? error?.issues?.[0]?.message : undefined;
+    const directMessage = typeof error === "string" ? error : error?.message;
+    const fallbackMessage =
+      response.status === 400
+        ? "Please check the details you entered and try again."
+        : `Request failed (${response.status})`;
+    throw new ApiError(directMessage || issueMessage || fallbackMessage, response.status);
   }
 
   return payload?.data as T;
