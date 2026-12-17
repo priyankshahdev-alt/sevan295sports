@@ -253,6 +253,9 @@ export const tournaments = pgTable(
     oversPerMatch: integer("overs_per_match").notNull().default(20),
     maxMatchesPerTeam: integer("max_matches_per_team").notNull().default(0),
     allowRepeatedOpponents: boolean("allow_repeated_opponents").notNull().default(false),
+    matchDurationMinutes: integer("match_duration_minutes").notNull().default(90),
+    slotGapMinutes: integer("slot_gap_minutes").notNull().default(30),
+    minRestDays: integer("min_rest_days").notNull().default(0),
     groundName: text("ground_name"),
     createdBy: text("created_by"),
     createdAt: text("created_at").notNull().default(sql`(CURRENT_TIMESTAMP::text)`),
@@ -263,6 +266,49 @@ export const tournaments = pgTable(
     index("idx_tournaments_start").on(table.startDate),
     index("idx_tournaments_league").on(table.leagueId),
     index("idx_tournaments_category").on(table.category),
+  ],
+);
+
+export const tournamentFixtures = pgTable(
+  "tournament_fixtures",
+  {
+    id: text("id").primaryKey(),
+    tournamentId: text("tournament_id")
+      .notNull()
+      .references(() => tournaments.id, { onDelete: "cascade" }),
+    homeTeamId: text("home_team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    awayTeamId: text("away_team_id")
+      .notNull()
+      .references(() => teams.id, { onDelete: "cascade" }),
+    roundLabel: text("round_label"),
+    sortOrder: integer("sort_order").notNull().default(0),
+    createdAt: text("created_at").notNull().default(sql`(CURRENT_TIMESTAMP::text)`),
+  },
+  (table) => [index("idx_tournament_fixtures_tournament").on(table.tournamentId)],
+);
+
+export const groundBookings = pgTable(
+  "ground_bookings",
+  {
+    id: text("id").primaryKey(),
+    groundName: text("ground_name").notNull(),
+    venueId: text("venue_id").references(() => venues.id, { onDelete: "set null" }),
+    tournamentId: text("tournament_id").references(() => tournaments.id, { onDelete: "set null" }),
+    date: text("date").notNull(),
+    startTime: text("start_time").notNull(),
+    endTime: text("end_time").notNull(),
+    maxMatches: integer("max_matches"),
+    type: text("type").notNull().default("available"),
+    notes: text("notes"),
+    createdBy: text("created_by").references(() => users.id, { onDelete: "set null" }),
+    createdAt: text("created_at").notNull().default(sql`(CURRENT_TIMESTAMP::text)`),
+  },
+  (table) => [
+    index("idx_ground_bookings_date").on(table.date),
+    index("idx_ground_bookings_ground_date").on(table.groundName, table.date),
+    index("idx_ground_bookings_tournament").on(table.tournamentId),
   ],
 );
 
@@ -333,6 +379,7 @@ export const matches = pgTable(
     resultText: text("result_text"),
     winnerTeamId: text("winner_team_id"),
     youtubeLiveUrl: text("youtube_live_url"),
+    scheduleRunId: text("schedule_run_id"),
     createdAt: text("created_at").notNull().default(sql`(CURRENT_TIMESTAMP::text)`),
   },
   (table) => [

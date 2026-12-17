@@ -153,6 +153,9 @@ export type Tournament = {
   oversPerMatch: number;
   maxMatchesPerTeam: number;
   allowRepeatedOpponents: boolean;
+  matchDurationMinutes: number;
+  slotGapMinutes: number;
+  minRestDays: number;
   groundName: string | null;
   createdBy: string | null;
   createdAt: string;
@@ -229,6 +232,7 @@ export type MatchSummary = {
   resultText: string | null;
   winnerTeamId?: string | null;
   youtubeLiveUrl?: string | null;
+  scheduleRunId?: string | null;
   txid?: string | null;
 };
 
@@ -360,6 +364,93 @@ export type MatchImportResult = {
   skipped: { rowNumber: number; message: string }[];
   results: { rowNumber: number; status: "created" | "skipped"; id?: string; message?: string }[];
   matches: MatchSummary[];
+};
+
+export type GroundBooking = {
+  id: string;
+  groundName: string;
+  venueId: string | null;
+  venueName?: string | null;
+  tournamentId: string | null;
+  tournamentName?: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  maxMatches: number | null;
+  type: "available" | "blocked" | string;
+  notes: string | null;
+  createdBy: string | null;
+  createdAt: string;
+};
+
+export type GroundBookingInput = {
+  groundName: string;
+  venueId?: string | null;
+  tournamentId?: string | null;
+  date: string;
+  startTime: string;
+  endTime: string;
+  maxMatches?: number | null;
+  type?: "available" | "blocked";
+  notes?: string | null;
+};
+
+export type ScheduleFixture = {
+  id?: string;
+  tournamentId?: string;
+  homeTeamId: string;
+  awayTeamId: string;
+  homeTeamName?: string;
+  awayTeamName?: string;
+  roundLabel?: string | null;
+  sortOrder?: number;
+};
+
+export type ScheduleFixtureInput = {
+  homeTeamId: string;
+  awayTeamId: string;
+  roundLabel?: string | null;
+};
+
+export type SchedulePreviewResult = {
+  scheduled: {
+    homeTeamId: string;
+    awayTeamId: string;
+    homeTeamName: string;
+    awayTeamName: string;
+    roundLabel: string | null;
+    scheduledAt: string;
+    date: string;
+    time: string;
+    endTime: string;
+    location: string;
+    venueId: string | null;
+    matchNumber: string;
+    format: string;
+  }[];
+  unplaced: {
+    homeTeamId: string;
+    awayTeamId: string;
+    homeTeamName: string;
+    awayTeamName: string;
+    roundLabel: string | null;
+    reason: string;
+  }[];
+  stats: {
+    fixtures: number;
+    scheduled: number;
+    slots: number;
+    bookings: number;
+    matchDurationMinutes: number;
+    slotGapMinutes: number;
+  };
+  rules: {
+    matchDurationMinutes: number;
+    slotGapMinutes: number;
+    minRestDays: number;
+    maxMatchesPerTeam: number;
+    allowRepeatedOpponents: boolean;
+  };
 };
 
 export type HelpChatMessage = {
@@ -647,6 +738,9 @@ export type TournamentInput = {
   oversPerMatch?: number;
   maxMatchesPerTeam?: number;
   allowRepeatedOpponents?: boolean;
+  matchDurationMinutes?: number;
+  slotGapMinutes?: number;
+  minRestDays?: number;
   groundName?: string;
 };
 
@@ -967,4 +1061,67 @@ export const api = {
 
   deleteTournament: (token: string, id: string) =>
     request<{ id: string }>(`/api/tournaments/${id}`, { method: "DELETE", token }),
+
+  groundBookings: (token: string) =>
+    request<GroundBooking[]>("/api/scheduling/bookings", { token }),
+
+  createGroundBooking: (token: string, input: GroundBookingInput) =>
+    request<GroundBooking>("/api/scheduling/bookings", { method: "POST", body: input, token }),
+
+  updateGroundBooking: (token: string, id: string, input: Partial<GroundBookingInput>) =>
+    request<GroundBooking>(`/api/scheduling/bookings/${id}`, { method: "PATCH", body: input, token }),
+
+  deleteGroundBooking: (token: string, id: string) =>
+    request<{ id: string }>(`/api/scheduling/bookings/${id}`, { method: "DELETE", token }),
+
+  scheduleFixtures: (token: string, tournamentId: string) =>
+    request<ScheduleFixture[]>(`/api/scheduling/fixtures${queryString({ tournamentId })}`, { token }),
+
+  saveScheduleFixtures: (token: string, tournamentId: string, fixtures: ScheduleFixtureInput[]) =>
+    request<ScheduleFixture[]>("/api/scheduling/fixtures", {
+      method: "PUT",
+      body: { tournamentId, fixtures },
+      token,
+    }),
+
+  generateSchedule: (
+    token: string,
+    input: {
+      tournamentId: string;
+      fixtures?: ScheduleFixtureInput[];
+      bookingIds?: string[];
+      allowedWeekdays?: number[];
+    },
+  ) =>
+    request<SchedulePreviewResult>("/api/scheduling/generate", {
+      method: "POST",
+      body: input,
+      token,
+    }),
+
+  commitSchedule: (
+    token: string,
+    input: {
+      tournamentId: string;
+      matches: {
+        homeTeamId: string;
+        awayTeamId: string;
+        scheduledAt: string;
+        location: string;
+        venueId?: string | null;
+        matchNumber?: string | null;
+        roundLabel?: string | null;
+        format?: string;
+        title?: string | null;
+      }[];
+    },
+  ) =>
+    request<{ runId: string; created: number; matchIds: string[] }>("/api/scheduling/commit", {
+      method: "POST",
+      body: input,
+      token,
+    }),
+
+  deleteScheduleRun: (token: string, runId: string) =>
+    request<{ deleted: number }>(`/api/scheduling/runs/${runId}`, { method: "DELETE", token }),
 };

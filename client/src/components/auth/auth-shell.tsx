@@ -22,8 +22,18 @@ export function AuthShell({
     <section className="bg-surface py-12 lg:py-20">
       <Container className="max-w-5xl">
         <div className="grid overflow-hidden rounded-2xl border border-line bg-white lg:grid-cols-2">
-          <div className="relative hidden flex-col bg-ink p-10 text-white lg:flex">
-            <div className="flex flex-1 flex-col">
+          <div className="relative hidden flex-col overflow-hidden bg-ink p-10 text-white lg:flex">
+            <img
+              src="/images/auth/auth-bg.jpg"
+              alt=""
+              aria-hidden
+              className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"
+            />
+            <div
+              aria-hidden
+              className="pointer-events-none absolute inset-0 bg-gradient-to-b from-ink/90 via-ink/45 to-ink/95"
+            />
+            <div className="relative z-10 flex flex-1 flex-col">
               <Link to="/" aria-label="ACTICOS Sports and Events home">
                 <Logo full variant="light" />
               </Link>

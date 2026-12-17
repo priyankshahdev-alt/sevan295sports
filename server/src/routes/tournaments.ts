@@ -415,6 +415,9 @@ tournamentRoutes.post(
           oversPerMatch: payload.oversPerMatch,
           maxMatchesPerTeam: payload.maxMatchesPerTeam,
           allowRepeatedOpponents: payload.allowRepeatedOpponents,
+          matchDurationMinutes: payload.matchDurationMinutes,
+          slotGapMinutes: payload.slotGapMinutes,
+          minRestDays: payload.minRestDays,
           groundName: payload.groundName ?? null,
           createdBy: user.id,
         })

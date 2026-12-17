@@ -11,14 +11,6 @@ import { cn } from "@/lib/utils";
 const fieldClass =
   "h-11 w-full rounded-xl border border-line bg-white pl-10 pr-11 text-sm text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-ink";
 
-type PublicRole = "player" | "team_manager" | "fan";
-
-const roles: { value: PublicRole; label: string; description: string }[] = [
-  { value: "player", label: "Player", description: "Build your profile and get your digital ID." },
-  { value: "team_manager", label: "Team manager", description: "Manage a squad and enter tournaments." },
-  { value: "fan", label: "Fan", description: "Follow tournaments, teams and live matches." },
-];
-
 function passwordScore(password: string): number {
   const checks = [
     password.length >= 8,
@@ -41,7 +33,6 @@ export function RegisterPage() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<PublicRole>("player");
   const [terms, setTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -70,7 +61,7 @@ export function RegisterPage() {
         email: email.trim(),
         password,
         phone: phone.trim() || undefined,
-        role,
+        role: "player",
       });
       setTransition({ name: newUser.name });
     } catch (caught) {
@@ -84,7 +75,7 @@ export function RegisterPage() {
     <AuthShell
       eyebrow="Create account"
       title="Join ACTICOS"
-      subtitle="Register as a player, team manager or fan. One account covers tournaments, teams and your digital ID."
+      subtitle="Create your player account for tournaments, teams and your official ACTICOS digital ID."
       footer={
         <p>
           Already have an account?{" "}
@@ -227,37 +218,6 @@ export function RegisterPage() {
                 className={fieldClass}
               />
             </div>
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-2 text-xs font-semibold text-ink">I am joining as</p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {roles.map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => setRole(option.value)}
-                className={cn(
-                  "rounded-xl border px-3 py-3 text-left transition",
-                  role === option.value
-                    ? "border-ink bg-ink text-white"
-                    : "border-line bg-white text-ink hover:border-ink/40",
-                )}
-              >
-                <span className={cn("block text-sm font-semibold", role === option.value ? "text-accent" : "text-ink")}>
-                  {option.label}
-                </span>
-                <span
-                  className={cn(
-                    "mt-0.5 block text-[11px] leading-snug",
-                    role === option.value ? "text-white/75" : "text-ink-soft",
-                  )}
-                >
-                  {option.description}
-                </span>
-              </button>
-            ))}
           </div>
         </div>
 

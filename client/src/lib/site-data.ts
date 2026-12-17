@@ -468,7 +468,7 @@ export const leadership = [
     name: "Ankit Shah",
     role: "Founder & Director",
     initials: "AS",
-    image: null,
+    image: "/images/Team%20Members/ankit%20shah.png",
     bio: "Oversees player and team relations, business development, corporate relations, sponsorships, strategic partnerships and overall business growth.",
   },
   {
@@ -512,6 +512,41 @@ export const leadership = [
     initials: "B",
     image: "/images/Team%20Members/Ms%20Bhoomika.jpeg",
     bio: "Oversees recruitment, employee management, staff coordination, attendance, administrative operations and internal policies, ensuring smooth workforce management and efficient day-to-day organisational administration.",
+  },
+  {
+    name: "Het Patel",
+    role: "Sports Development Executive",
+    initials: "HP",
+    image: "/images/Team%20Members/het%20patel.jpg",
+    bio: "Supports player pathways, coaching coordination and grassroots cricket development across ACTICOS programmes. Works closely with teams, academies and coaches to organise development sessions, track player progress and create more opportunities for emerging talent.",
+  },
+  {
+    name: "Tanvi Bhatt",
+    role: "Content & Communications Executive",
+    initials: "TB",
+    image: "/images/Team%20Members/tanvi%20bhatt.jpg",
+    bio: "Supports digital content, social platforms and online match updates across ACTICOS tournaments and events. Helps plan and publish engaging content, coordinate announcements and keep players and fans informed with timely, clear communication.",
+  },
+  {
+    name: "Neha Kharwar",
+    role: "Creative Designer",
+    initials: "NK",
+    image: "/images/Team%20Members/neha%20kharwar.jpg",
+    bio: "Creates visual assets, branding and creative concepts for ACTICOS tournaments, events and media campaigns. Works across social creatives, event branding and match-day designs to keep every tournament looking consistent, fresh and professional.",
+  },
+  {
+    name: "Dr Nidhi Shah",
+    role: "Healthcare & Wellness",
+    initials: "DN",
+    image: "/images/Team%20Members/dr%20nidhi.png",
+    bio: "Advises on player wellness, safety and care standards across ACTICOS tournaments and community programmes. Works with the operations team to promote healthy participation, injury awareness and a supportive environment for players of all ages.",
+  },
+  {
+    name: "Shon Fernandes",
+    role: "Developer",
+    initials: "SF",
+    image: "/images/Team%20Members/Shon%20Fernandes.jpeg",
+    bio: "Builds and maintains digital products, platform tools and technical experiences for ACTICOS teams and players.",
   },
 ];
 

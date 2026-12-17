@@ -408,18 +408,21 @@ export function AdminMatchesPage() {
       }
     }
 
-    // A team cannot play at two different grounds on the same day.
-    const newGround = form.location.trim();
-    if (dateKey && newGround) {
+    // A team can play only one match per calendar day, across all tournaments.
+    if (dateKey) {
+      const reported = new Set<string>();
       for (const match of matches) {
         if (match.id === editing?.id || match.status === "cancelled") continue;
         if ((match.scheduledAt ?? "").slice(0, 10) !== dateKey) continue;
         const existingGround = (match.location ?? match.venueName ?? "").trim();
-        if (!existingGround || existingGround.toLowerCase() === newGround.toLowerCase()) continue;
         for (const id of ids) {
+          if (reported.has(id)) continue;
           if (match.homeTeamId !== id && match.awayTeamId !== id) continue;
+          reported.add(id);
           issues.push(
-            `${nameOf(id)} already has a match on ${formatDate(dateKey)} at ${existingGround}; they cannot also play at ${newGround} on the same day.`,
+            `${nameOf(id)} already has a match on ${formatDate(dateKey)}${
+              existingGround ? ` at ${existingGround}` : ""
+            }; a team cannot play more than one match on the same day.`,
           );
         }
       }

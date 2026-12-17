@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { motion } from "framer-motion";
 import {
+  CalendarClock,
   CalendarDays,
   CalendarOff,
+  CalendarRange,
   ClipboardCheck,
   ExternalLink,
   Image as ImageIcon,
@@ -52,6 +54,8 @@ const navGroups: AdminNavGroup[] = [
       { label: "Tournaments", to: "/admin/tournaments", icon: Trophy, roles: ["super_admin", "tournament_admin"] },
       { label: "Players", to: "/admin/players", icon: UserRound, roles: ["super_admin", "tournament_admin"] },
       { label: "Teams", to: "/admin/teams", icon: Users, roles: ["super_admin", "tournament_admin"] },
+      { label: "Auto Scheduling", to: "/admin/auto-scheduling", icon: CalendarClock, roles: ["super_admin", "tournament_admin"] },
+      { label: "Calendar", to: "/admin/calendar", icon: CalendarRange, roles: ["super_admin", "tournament_admin"] },
       { label: "Matches & Schedule", to: "/admin/matches", icon: CalendarDays, roles: ["super_admin", "tournament_admin"] },
       { label: "Blackout Dates", to: "/admin/blackouts", icon: CalendarOff, roles: ["super_admin", "tournament_admin"] },
       { label: "Registrations", to: "/admin/registrations", icon: ClipboardCheck, roles: ["super_admin", "tournament_admin"] },

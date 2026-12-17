@@ -122,6 +122,9 @@ const tournamentBase = z.object({
   oversPerMatch: z.number().int().min(1).max(200).default(20),
   maxMatchesPerTeam: z.number().int().min(0).max(100).default(0),
   allowRepeatedOpponents: z.boolean().default(false),
+  matchDurationMinutes: z.number().int().min(15).max(600).default(90),
+  slotGapMinutes: z.number().int().min(0).max(300).default(30),
+  minRestDays: z.number().int().min(0).max(30).default(0),
   groundName: z.string().max(200).optional(),
 });
 
@@ -325,6 +328,62 @@ export const eventCreateSchema = z.object({
 });
 
 export const eventUpdateSchema = eventCreateSchema.partial();
+
+const scheduleDatePattern = /^\d{4}-\d{2}-\d{2}$/;
+const scheduleTimePattern = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+const groundBookingBase = z.object({
+  groundName: z.string().trim().min(2, "Enter a ground name").max(160),
+  venueId: z.string().max(80).nullish(),
+  tournamentId: z.string().max(80).nullish(),
+  date: z.string().trim().regex(scheduleDatePattern, "Choose a valid date"),
+  startTime: z.string().trim().regex(scheduleTimePattern, "Choose a valid start time"),
+  endTime: z.string().trim().regex(scheduleTimePattern, "Choose a valid end time"),
+  maxMatches: z.number().int().min(0).max(50).nullish(),
+  type: z.enum(["available", "blocked"]).default("available"),
+  notes: z.string().trim().max(500).nullish(),
+});
+
+export const groundBookingCreateSchema = groundBookingBase;
+export const groundBookingUpdateSchema = groundBookingBase.partial();
+
+export const fixtureInputSchema = z.object({
+  homeTeamId: z.string().min(1),
+  awayTeamId: z.string().min(1),
+  roundLabel: z.string().trim().max(80).nullish(),
+});
+
+export const fixturesSaveSchema = z.object({
+  tournamentId: z.string().min(1),
+  fixtures: z.array(fixtureInputSchema).max(500),
+});
+
+export const scheduleGenerateSchema = z.object({
+  tournamentId: z.string().min(1),
+  fixtures: z.array(fixtureInputSchema).max(500).optional(),
+  bookingIds: z.array(z.string()).optional(),
+  allowedWeekdays: z.array(z.number().int().min(0).max(6)).optional(),
+});
+
+export const scheduleCommitSchema = z.object({
+  tournamentId: z.string().min(1),
+  matches: z
+    .array(
+      z.object({
+        homeTeamId: z.string().min(1),
+        awayTeamId: z.string().min(1),
+        scheduledAt: z.string().min(4).max(40),
+        location: z.string().trim().min(1).max(200),
+        venueId: z.string().max(80).nullish(),
+        matchNumber: z.string().max(40).nullish(),
+        roundLabel: z.string().max(80).nullish(),
+        format: z.string().max(40).optional(),
+        title: z.string().max(180).nullish(),
+      }),
+    )
+    .min(1)
+    .max(500),
+});
 
 export const mediaCreateSchema = z.object({
   name: z.string().min(1).max(120),

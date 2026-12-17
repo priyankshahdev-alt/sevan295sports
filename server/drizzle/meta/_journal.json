@@ -57,6 +57,13 @@
       "when": 1796889318962,
       "tag": "0007_green_senator_kelly",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797488630269,
+      "tag": "0008_parallel_surge",
+      "breakpoints": true
     }
   ]
 }

@@ -11,6 +11,8 @@ import { LeadershipPage } from "@/pages/about/leadership";
 import { SportEventsPage } from "@/pages/about/sport-events";
 import { AdminLoginPage } from "@/pages/admin-login";
 import { AdminAuditPage } from "@/pages/admin/audit";
+import { AdminAutoSchedulingPage } from "@/pages/admin/auto-scheduling";
+import { AdminCalendarPage } from "@/pages/admin/calendar";
 import { AdminBlackoutsPage } from "@/pages/admin/blackouts";
 import { AdminDashboardPage } from "@/pages/admin/dashboard";
 import { AdminFeesPage } from "@/pages/admin/fees";
@@ -67,6 +69,8 @@ export default function App() {
         <Route path="tournaments" element={<AdminTournamentsPage />} />
         <Route path="players" element={<AdminPlayersPage />} />
         <Route path="teams" element={<AdminTeamsPage />} />
+        <Route path="auto-scheduling" element={<AdminAutoSchedulingPage />} />
+        <Route path="calendar" element={<AdminCalendarPage />} />
         <Route path="matches" element={<AdminMatchesPage />} />
         <Route path="blackouts" element={<AdminBlackoutsPage />} />
         <Route path="registrations" element={<AdminRegistrationsPage />} />

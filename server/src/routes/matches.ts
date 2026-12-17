@@ -7,7 +7,7 @@ import { createDb } from "../db/client.js";
 import type { Db } from "../db/client.js";
 import { matches, teamBlackoutDates, teams, tournaments, venues } from "../db/schema.js";
 import { logAudit } from "../lib/audit.js";
-import { scheduleDateKey } from "../lib/blackout.js";
+import { scheduleDateKey, scheduleTimeMinutes } from "../lib/blackout.js";
 import { matchCreateSchema, matchImportSchema, matchUpdateSchema } from "../lib/schemas.js";
 import { ADMIN_ROLES, requireAuth, requireRoles } from "../middleware/auth.js";
 import type { AppEnv } from "../types.js";
@@ -30,7 +30,7 @@ function matchSelection() {
 }
 
 export type ScheduleIssue = {
-  type: "blackout" | "max_matches" | "repeat_opponent" | "ground";
+  type: "blackout" | "max_matches" | "repeat_opponent" | "ground" | "same_day";
   message: string;
   teamId?: string;
   teamName?: string;
@@ -58,7 +58,7 @@ function normalizeGround(value: string | null | undefined): string {
  * blackout dates, the tournament's per-team match limit, and a team already
  * playing at a different ground on the same day.
  */
-async function collectScheduleIssues(
+export async function collectScheduleIssues(
   db: Db,
   input: ScheduleCheckInput,
   teamList: { id: string; name: string }[],
@@ -101,20 +101,24 @@ async function collectScheduleIssues(
     }
   }
 
+  const tournament = input.tournamentId
+    ? await db
+        .select({
+          id: tournaments.id,
+          name: tournaments.name,
+          maxMatchesPerTeam: tournaments.maxMatchesPerTeam,
+          allowRepeatedOpponents: tournaments.allowRepeatedOpponents,
+          matchDurationMinutes: tournaments.matchDurationMinutes,
+          slotGapMinutes: tournaments.slotGapMinutes,
+        })
+        .from(tournaments)
+        .where(eq(tournaments.id, input.tournamentId))
+        .limit(1)
+        .then((rows) => rows[0])
+    : undefined;
+
   // 2. Tournament match rules only apply to competitive match entries.
   if (input.tournamentId && input.entryType === "match") {
-    const tournament = await db
-      .select({
-        id: tournaments.id,
-        name: tournaments.name,
-        maxMatchesPerTeam: tournaments.maxMatchesPerTeam,
-        allowRepeatedOpponents: tournaments.allowRepeatedOpponents,
-      })
-      .from(tournaments)
-      .where(eq(tournaments.id, input.tournamentId))
-      .limit(1)
-      .then((rows) => rows[0]);
-
     if (tournament && tournament.maxMatchesPerTeam > 0) {
       const existing = await db
         .select({ homeTeamId: matches.homeTeamId, awayTeamId: matches.awayTeamId })
@@ -182,7 +186,8 @@ async function collectScheduleIssues(
     }
   }
 
-  // 3. A team cannot play at two different grounds on the same day.
+  // 3. A team can play at most one match per calendar day, across all
+  // tournaments and grounds. This also blocks switching grounds on the same day.
   if (dateKey) {
     const existing = await db
       .select({
@@ -203,6 +208,28 @@ async function collectScheduleIssues(
       )
       .execute();
 
+    const reported = new Set<string>();
+    for (const row of existing) {
+      const existingGroundLabel = (row.location ?? "").trim() || (row.venueName ?? "").trim();
+      const involved = ids.filter((id) => row.homeTeamId === id || row.awayTeamId === id);
+      for (const id of involved) {
+        if (reported.has(id)) continue;
+        reported.add(id);
+        issues.push({
+          type: "same_day",
+          teamId: id,
+          teamName: nameOf(id),
+          date: dateKey,
+          message: `${nameOf(id)} already has a match on ${dateKey}${
+            existingGroundLabel ? ` at ${existingGroundLabel}` : ""
+          }; a team cannot play more than one match on the same day.`,
+        });
+      }
+    }
+  }
+
+  // 4. A ground cannot host overlapping matches and needs the configured gap.
+  if (dateKey) {
     let newGround = normalizeGround(input.location);
     let newGroundLabel = (input.location ?? "").trim();
     if (!newGround && input.venueId) {
@@ -216,20 +243,39 @@ async function collectScheduleIssues(
       newGroundLabel = (venue?.name ?? "").trim();
     }
 
-    if (newGround) {
-      for (const row of existing) {
-        const existingGroundLabel = (row.location ?? "").trim() || (row.venueName ?? "").trim();
-        const existingGround = normalizeGround(existingGroundLabel);
-        if (!existingGround || existingGround === newGround) continue;
+    const newStart = scheduleTimeMinutes(input.scheduledAt);
+    if (newGround && newStart !== null) {
+      const duration = tournament?.matchDurationMinutes ?? 90;
+      const gap = tournament?.slotGapMinutes ?? 30;
+      const newEnd = newStart + duration;
+      const sameGroundMatches = await db
+        .select({
+          scheduledAt: matches.scheduledAt,
+          location: matches.location,
+          venueName: venues.name,
+        })
+        .from(matches)
+        .leftJoin(venues, eq(matches.venueId, venues.id))
+        .where(
+          and(
+            like(matches.scheduledAt, `${dateKey}%`),
+            ne(matches.status, "cancelled"),
+            input.matchId ? ne(matches.id, input.matchId) : undefined,
+          ),
+        )
+        .execute();
 
-        const involved = ids.filter((id) => row.homeTeamId === id || row.awayTeamId === id);
-        for (const id of involved) {
+      for (const row of sameGroundMatches) {
+        const existingGroundLabel = (row.location ?? "").trim() || (row.venueName ?? "").trim();
+        if (normalizeGround(existingGroundLabel) !== newGround) continue;
+        const existingStart = scheduleTimeMinutes(row.scheduledAt);
+        if (existingStart === null) continue;
+        const existingEnd = existingStart + 90;
+        if (newStart < existingEnd + gap && newEnd + gap > existingStart) {
           issues.push({
             type: "ground",
-            teamId: id,
-            teamName: nameOf(id),
             date: dateKey,
-            message: `${nameOf(id)} already has a match on ${dateKey} at ${existingGroundLabel}; they cannot also be scheduled at ${newGroundLabel} on the same day.`,
+            message: `${newGroundLabel} already has a match around ${row.scheduledAt?.slice(11, 16) ?? "that time"} on ${dateKey}; keep at least a ${gap}-minute gap between matches at the same ground.`,
           });
         }
       }
