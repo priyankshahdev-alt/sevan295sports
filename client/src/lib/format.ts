@@ -71,6 +71,29 @@ export function titleCase(value: string): string {
   return value.replace(/_/g, " ").replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
+const RAW_IMAGE_NAME_PATTERN =
+  /^(whatsapp\s*(image|video)|img[_\-\s]?\d|image[_\-\s]?\d|photo[_\-\s]?\d|screenshot|pxl[_\-\s]?\d|dsc[_\-\s]?\d|vid[_\-\s]?\d|received[_\-\s]?\d)/i;
+
+export function galleryImageTitle(name: string | null | undefined, fallback = "ACTICOS Moment"): string {
+  const cleaned = (name ?? "")
+    .trim()
+    .replace(/\.[a-z0-9]{2,5}$/i, "")
+    .replace(/_+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+  if (
+    !cleaned ||
+    RAW_IMAGE_NAME_PATTERN.test(cleaned) ||
+    /^[a-f0-9]{16,}$/i.test(cleaned) ||
+    /^[a-f0-9-]{20,}$/i.test(cleaned)
+  ) {
+    return fallback;
+  }
+
+  return cleaned;
+}
+
 export function safeYoutubeUrl(value?: string | null): string | null {
   if (!value) return null;
   try {

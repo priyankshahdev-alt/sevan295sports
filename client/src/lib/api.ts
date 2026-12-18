@@ -273,6 +273,7 @@ export type Player = {
   dateOfBirth?: string | null;
   email?: string | null;
   phone?: string | null;
+  alternativeNumber?: string | null;
   bloodGroup?: string | null;
   instagram?: string | null;
   jerseyNumber?: string | null;
@@ -300,6 +301,7 @@ export type PlayerInput = {
   dateOfBirth?: string;
   email?: string;
   phone?: string;
+  alternativeNumber?: string;
   bloodGroup?: string;
   instagram?: string;
   jerseyNumber?: string;
@@ -645,6 +647,7 @@ export type PlayerProfile = {
   instagram: string | null;
   emergencyContactName: string | null;
   emergencyContactNumber: string | null;
+  alternativeNumber: string | null;
   playingStyle: string | null;
   jerseyNumber: string | null;
   jerseyName: string | null;
@@ -696,6 +699,7 @@ export type ProfileInput = {
   instagram?: string | null;
   emergencyContactName?: string | null;
   emergencyContactNumber?: string | null;
+  alternativeNumber?: string | null;
   playingStyle?: string | null;
   jerseyNumber?: string | null;
   jerseyName?: string | null;
@@ -763,6 +767,12 @@ export const api = {
     request<LoginResult>("/api/auth/register", { method: "POST", body: input }),
 
   me: (token: string) => request<MePayload>("/api/auth/me", { token }),
+
+  forgotPassword: (email: string) =>
+    request<{ message: string }>("/api/auth/forgot-password", { method: "POST", body: { email } }),
+
+  resetPassword: (token: string, password: string) =>
+    request<{ message: string }>("/api/auth/reset-password", { method: "POST", body: { token, password } }),
 
   chat: (input: { message: string; sessionId: string; history?: HelpChatMessage[] }) =>
     request<HelpChatResult>("/api/chat", { method: "POST", body: input }),

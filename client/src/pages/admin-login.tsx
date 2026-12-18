@@ -2,7 +2,6 @@ import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, ShieldCheck 
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { AuthSuccessOverlay } from "@/components/animations/auth-success-overlay";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { buttonStyles } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -23,7 +22,6 @@ export function AdminLoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [transition, setTransition] = useState<{ name: string; destination: string } | null>(null);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -45,7 +43,7 @@ export function AdminLoginPage() {
         setError("This account does not have admin access. Please use the user login instead.");
         return;
       }
-      setTransition({ name: user.name, destination: from ?? "/admin" });
+      navigate(from ?? "/admin", { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in. Please try again.");
     } finally {
@@ -170,13 +168,6 @@ export function AdminLoginPage() {
         </p>
       </div>
 
-      {transition ? (
-        <AuthSuccessOverlay
-          name={transition.name}
-          mode="admin"
-          onComplete={() => navigate(transition.destination, { replace: true })}
-        />
-      ) : null}
     </AuthShell>
   );
 }

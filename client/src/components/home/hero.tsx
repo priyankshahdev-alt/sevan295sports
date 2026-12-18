@@ -5,16 +5,48 @@ import { Link } from "react-router-dom";
 
 import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
+import { PillarStrip } from "@/components/ui/pillar-strip";
 import { EDITORIAL_PHOTOS } from "@/lib/tournament-images";
-import { Counter, EASE_EDITORIAL, MaskedWords, Reveal } from "@/motion";
+import { EASE_EDITORIAL, MaskedWords, Reveal } from "@/motion";
 
 const HERO_VIDEO = "/videos/hero-bg.mp4";
 
-const heroMetrics = [
-  { value: 150, suffix: "+", label: "Events Delivered" },
-  { value: 25, suffix: "+", label: "Host Cities" },
-  { value: 500, suffix: "+", label: "Participating Squads" },
-  { value: 100, suffix: "%", label: "Certified Officiating" },
+const acticosPillars = [
+  {
+    letter: "A",
+    title: "Action",
+    description: "Turning ideas into memorable sporting experiences.",
+  },
+  {
+    letter: "C",
+    title: "Competition",
+    description: "Creating platforms for excellence and sporting spirit.",
+  },
+  {
+    letter: "T",
+    title: "Teamwork",
+    description: "Bringing people, teams and organisations together.",
+  },
+  {
+    letter: "I",
+    title: "Innovation",
+    description: "Redefining how sports and events are experienced.",
+  },
+  {
+    letter: "C",
+    title: "Commitment",
+    description: "Delivering quality, professionalism and reliability.",
+  },
+  {
+    letter: "O",
+    title: "Organisation",
+    description: "Executing every event with precision and excellence.",
+  },
+  {
+    letter: "S",
+    title: "Sportsmanship",
+    description: "Promoting integrity, passion and fair play.",
+  },
 ];
 
 export function Hero() {
@@ -103,7 +135,7 @@ export function Hero() {
           <Reveal delay={0.26} y={16}>
             <p className="mt-5 max-w-2xl text-base leading-relaxed text-white/82 sm:text-lg">
               From structured corporate championships and community festivals to curated cricket tours — we deliver
-              seamless, memorable sporting experiences across India.
+              end-to-end seamless, memorable and sporting experiences across India.
             </p>
           </Reveal>
 
@@ -121,18 +153,13 @@ export function Hero() {
         </div>
       </Container>
 
-      <div className="relative z-10 border-t border-white/12 bg-ink/60 backdrop-blur-md">
-        <Container>
-          <div className="grid grid-cols-2 divide-y divide-white/10 sm:grid-cols-4 sm:divide-x sm:divide-y-0">
-            {heroMetrics.map((metric, idx) => (
-              <Reveal key={metric.label} delay={0.34 + idx * 0.05} y={10} className="px-2 py-5 sm:px-6">
-                <p className="font-display text-2xl font-extrabold tracking-[-0.02em] text-white sm:text-3xl">
-                  <Counter value={metric.value} suffix={metric.suffix} />
-                </p>
-                <p className="mt-1 text-xs font-medium text-white/65 sm:text-sm">{metric.label}</p>
-              </Reveal>
-            ))}
-          </div>
+      <div className="relative z-10 border-t border-white/10 bg-ink/85 backdrop-blur-md">
+        <Container className="px-0 sm:px-0 lg:px-0">
+          <PillarStrip
+            items={acticosPillars}
+            ariaLabel="The seven ACTICOS pillars"
+            columnsClassName="grid-cols-2 sm:grid-cols-4 lg:grid-cols-7"
+          />
         </Container>
       </div>
     </section>

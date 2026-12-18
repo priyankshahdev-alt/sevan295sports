@@ -6,6 +6,7 @@ const artVariants: CardTournament["art"][] = ["summer", "champions", "winter"];
 
 const statusMap: Record<string, CardTournament["status"]> = {
   upcoming: "Upcoming",
+  scheduled: "Scheduled",
   live: "Live",
   completed: "Completed",
 };

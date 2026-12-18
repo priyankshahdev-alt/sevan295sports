@@ -13,9 +13,12 @@ import type { AppEnv } from "../types.js";
 
 export const tournamentRoutes = new Hono<AppEnv>();
 
-function validateTournamentDates(startDate: string, endDate: string): string | null {
-  const start = new Date(startDate).getTime();
-  const end = new Date(endDate).getTime();
+function validateTournamentDates(startDate?: string | null, endDate?: string | null): string | null {
+  const startValue = (startDate ?? "").trim();
+  const endValue = (endDate ?? "").trim();
+  if (!startValue || !endValue) return null;
+  const start = new Date(startValue).getTime();
+  const end = new Date(endValue).getTime();
   if (!Number.isFinite(start) || !Number.isFinite(end)) return "Enter valid start and end dates";
   if (end < start) return "The end date cannot be before the start date";
   return null;
@@ -398,8 +401,8 @@ tournamentRoutes.post(
           sport: payload.sport,
           format: payload.format,
           status: payload.status,
-          startDate: payload.startDate,
-          endDate: payload.endDate,
+          startDate: payload.startDate ?? "",
+          endDate: payload.endDate ?? "",
           registrationOpen: payload.registrationOpen ?? null,
           registrationClose: payload.registrationClose ?? null,
           venueId: payload.venueId ?? null,

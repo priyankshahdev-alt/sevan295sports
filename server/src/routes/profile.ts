@@ -22,6 +22,7 @@ const profileSchema = z.object({
   instagram: z.string().max(80).nullable().optional(),
   emergencyContactName: z.string().max(120).nullable().optional(),
   emergencyContactNumber: z.string().max(40).nullable().optional(),
+  alternativeNumber: z.string().max(40).nullable().optional(),
   playingStyle: z.string().max(40).nullable().optional(),
   jerseyNumber: z.string().max(10).nullable().optional(),
   jerseyName: z.string().max(40).nullable().optional(),
@@ -157,6 +158,8 @@ profileRoutes.patch("/", requireAuth, zValidator("json", profileSchema), async (
       payload.emergencyContactNumber !== undefined
         ? payload.emergencyContactNumber
         : existing?.emergencyContactNumber ?? null,
+    alternativeNumber:
+      payload.alternativeNumber !== undefined ? payload.alternativeNumber : existing?.alternativeNumber ?? null,
     playingStyle: payload.playingStyle !== undefined ? payload.playingStyle : existing?.playingStyle ?? null,
     jerseyNumber: payload.jerseyNumber !== undefined ? payload.jerseyNumber : existing?.jerseyNumber ?? null,
     jerseyName: payload.jerseyName !== undefined ? payload.jerseyName : existing?.jerseyName ?? null,
@@ -237,6 +240,9 @@ profileRoutes.patch("/", requireAuth, zValidator("json", profileSchema), async (
       if (payload.emergencyContactName !== undefined) playerUpdates.emergencyContactName = payload.emergencyContactName;
       if (payload.emergencyContactNumber !== undefined) {
         playerUpdates.emergencyContactNumber = payload.emergencyContactNumber;
+      }
+      if (payload.alternativeNumber !== undefined) {
+        playerUpdates.alternativeNumber = payload.alternativeNumber;
       }
       if (payload.jerseyNumber !== undefined) playerUpdates.jerseyNumber = payload.jerseyNumber;
       if (payload.jerseyName !== undefined) playerUpdates.jerseyName = payload.jerseyName;

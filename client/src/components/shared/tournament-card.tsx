@@ -53,7 +53,7 @@ export function TournamentCard({ tournament, className }: { tournament: Tourname
                 "h-2 w-2 rounded-full",
                 tournament.status === "Live"
                   ? "bg-accent"
-                  : tournament.status === "Upcoming"
+                  : tournament.status === "Upcoming" || tournament.status === "Scheduled"
                     ? "bg-ink"
                     : "bg-ink-soft/45",
               )}

@@ -36,6 +36,7 @@ import { DashboardBlackoutDatesPage } from "@/pages/dashboard-blackout-dates";
 import { DashboardIdCardPage } from "@/pages/dashboard-id-card";
 import { DashboardProfilePage } from "@/pages/dashboard-profile";
 import { EventDetailPage } from "@/pages/event-detail";
+import { ForgotPasswordPage } from "@/pages/forgot-password";
 import { HomePage } from "@/pages/home";
 import { ImagesPage } from "@/pages/images";
 import { LeagueDetailPage } from "@/pages/league-detail";
@@ -45,8 +46,10 @@ import { NewsPage } from "@/pages/news";
 import { NewsDetailPage } from "@/pages/news-detail";
 import { NotFoundPage } from "@/pages/not-found";
 import { RegisterPage } from "@/pages/register";
+import { ResetPasswordPage } from "@/pages/reset-password";
 import { ServiceDetailPage } from "@/pages/services/service-detail";
 import { CricketToursPage } from "@/pages/services/cricket-tours";
+import { BusinessEventsPage } from "@/pages/services/business-events";
 import { ServicesPage } from "@/pages/services";
 import { TournamentDetailPage } from "@/pages/tournament-detail";
 import { TournamentsPage } from "@/pages/tournaments";
@@ -102,6 +105,7 @@ export default function App() {
 
         <Route path="services" element={<ServicesPage />} />
         <Route path="services/cricket-tours" element={<CricketToursPage />} />
+        <Route path="services/business-events" element={<BusinessEventsPage />} />
         <Route path="services/:slug" element={<ServiceDetailPage />} />
 
         <Route path="bapl" element={<BaplPage />} />
@@ -118,6 +122,8 @@ export default function App() {
         <Route path="verify/:userId" element={<VerifyIdPage />} />
 
         <Route path="login" element={<LoginPage />} />
+        <Route path="forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="reset-password" element={<ResetPasswordPage />} />
         <Route path="register" element={<RegisterPage />} />
         <Route
           path="dashboard"

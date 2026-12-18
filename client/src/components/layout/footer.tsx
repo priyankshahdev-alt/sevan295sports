@@ -1,9 +1,10 @@
-import { useEffect, useState } from "react";
-import { ArrowUpRight, Facebook, Instagram, Linkedin, Youtube } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { useEffect, useState, type ComponentType, type SVGProps } from "react";
+import { ArrowUpRight } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { Link } from "react-router-dom";
 
 import { Logo } from "@/components/brand/logo";
+import { FacebookLogo, InstagramLogo, LinkedinLogo, YoutubeLogo } from "@/components/brand/social-icons";
 import { Container } from "@/components/ui/container";
 import { api, type FooterSettings } from "@/lib/api";
 
@@ -19,7 +20,6 @@ const footerColumns = [
     title: "Explore",
     links: [
       { label: "Tournaments", to: "/tournaments" },
-      { label: "BAPL", to: "/bapl" },
       { label: "News & Events", to: "/news" },
       { label: "Images", to: "/images" },
     ],
@@ -46,26 +46,46 @@ const footerColumns = [
   },
 ];
 
-const socials: { label: string; href: string; icon: LucideIcon }[] = [
+type BrandIcon = ComponentType<SVGProps<SVGSVGElement>>;
+
+const socials: { label: string; href: string; icon: BrandIcon }[] = [
   {
     label: "Instagram",
     href: "https://www.instagram.com/acticossportsandevents",
-    icon: Instagram,
+    icon: InstagramLogo,
   },
   {
     label: "Facebook",
     href: "https://www.facebook.com/share/1ESUDYi12Q/",
-    icon: Facebook,
+    icon: FacebookLogo,
   },
   {
     label: "YouTube",
     href: "https://www.youtube.com/@ActicosSportsAndEvents",
-    icon: Youtube,
+    icon: YoutubeLogo,
   },
   {
     label: "LinkedIn",
     href: "https://www.linkedin.com/company/145526347/",
-    icon: Linkedin,
+    icon: LinkedinLogo,
+  },
+];
+
+const qrSocials: { label: string; href: string; icon: BrandIcon }[] = [
+  {
+    label: "Instagram",
+    href: "https://www.instagram.com/acticossportsandevents",
+    icon: InstagramLogo,
+  },
+  {
+    label: "YouTube",
+    href: "https://www.youtube.com/@ActicosSportsAndEvents",
+    icon: YoutubeLogo,
+  },
+  {
+    label: "LinkedIn",
+    href: "https://www.linkedin.com/company/145526347/",
+    icon: LinkedinLogo,
   },
 ];
 
@@ -121,7 +141,7 @@ export function Footer() {
               </p>
             </div>
 
-            <div className="mt-6 flex items-center gap-3">
+            <div className="mt-6 flex items-center gap-1">
               {socials.map((social) => {
                 const Icon = social.icon;
                 return (
@@ -132,34 +152,68 @@ export function Footer() {
                     rel="noreferrer noopener"
                     aria-label={social.label}
                     title={social.label}
-                    className="grid h-10 w-10 place-items-center rounded-full border border-white/15 text-white/70 transition hover:border-accent/60 hover:bg-accent hover:text-ink"
+                    className="grid h-10 w-10 place-items-center transition duration-200 hover:-translate-y-0.5 hover:scale-105"
                   >
-                    <Icon className="h-4 w-4" strokeWidth={1.9} />
+                    <Icon className="h-6 w-6" />
                   </a>
                 );
               })}
             </div>
           </div>
 
-          <div className="grid gap-8 sm:grid-cols-3">
-            {footerColumns.map((column) => (
-              <nav key={column.title} aria-label={column.title}>
-                <h3 className="font-display text-sm font-semibold text-white">{column.title}</h3>
-                <ul className="mt-4 space-y-2.5">
-                  {column.links.map((link) => (
-                    <li key={link.label}>
-                      <Link
-                        to={link.to}
-                        className="group inline-flex items-center gap-1.5 text-sm text-white/65 transition hover:text-accent"
-                      >
-                        {link.label}
-                        <ArrowUpRight className="h-3 w-3 opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
-                      </Link>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
-            ))}
+          <div>
+            <div className="grid gap-8 sm:grid-cols-3">
+              {footerColumns.map((column) => (
+                <nav key={column.title} aria-label={column.title}>
+                  <h3 className="font-display text-sm font-semibold text-white">{column.title}</h3>
+                  <ul className="mt-4 space-y-2.5">
+                    {column.links.map((link) => (
+                      <li key={link.label}>
+                        <Link
+                          to={link.to}
+                          className="group inline-flex items-center gap-1.5 text-sm text-white/65 transition hover:text-accent"
+                        >
+                          {link.label}
+                          <ArrowUpRight className="h-3 w-3 opacity-0 transition-all duration-200 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 group-hover:opacity-100" />
+                        </Link>
+                      </li>
+                    ))}
+                  </ul>
+                </nav>
+              ))}
+            </div>
+
+            <div className="mt-8 flex flex-wrap items-center gap-3 border-t border-white/10 pt-6">
+              {qrSocials.map((social) => {
+                const Icon = social.icon;
+                return (
+                  <a
+                    key={social.label}
+                    href={social.href}
+                    target="_blank"
+                    rel="noreferrer noopener"
+                    aria-label={`Scan or open ACTICOS on ${social.label}`}
+                    title={`${social.label} QR code`}
+                    className="group inline-flex rounded-xl border border-white/10 bg-white p-2 transition duration-200 hover:-translate-y-0.5 hover:border-accent/60"
+                  >
+                    <span className="relative block">
+                      <QRCodeSVG
+                        value={social.href}
+                        size={104}
+                        level="H"
+                        marginSize={1}
+                        bgColor="#ffffff"
+                        fgColor="#0A0A0A"
+                        title={`QR code to ACTICOS on ${social.label}`}
+                      />
+                      <span className="pointer-events-none absolute left-1/2 top-1/2 grid h-7 w-7 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-md bg-white p-1 shadow-[0_0_0_2px_#ffffff]">
+                        <Icon className="h-full w-full" />
+                      </span>
+                    </span>
+                  </a>
+                );
+              })}
+            </div>
           </div>
         </div>
       </Container>

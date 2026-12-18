@@ -12,6 +12,7 @@ type ProfileDetails = {
   instagram?: string | null;
   emergencyContactName?: string | null;
   emergencyContactNumber?: string | null;
+  alternativeNumber?: string | null;
   playingStyle?: string | null;
   jerseyNumber?: string | null;
   jerseyName?: string | null;

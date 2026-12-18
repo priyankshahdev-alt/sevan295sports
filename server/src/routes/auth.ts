@@ -4,10 +4,17 @@ import { Hono } from "hono";
 
 import { createDb } from "../db/client.js";
 import { playerProfiles, players, roles, userRoles, users } from "../db/schema.js";
-import { signToken } from "../lib/jwt.js";
+import { logAudit } from "../lib/audit.js";
+import {
+  passwordHashFingerprint,
+  signPasswordResetToken,
+  signToken,
+  verifyPasswordResetToken,
+} from "../lib/jwt.js";
+import { sendPasswordResetEmail } from "../lib/mailer.js";
 import { hashPassword, verifyPassword } from "../lib/password.js";
 import { styleFromRole } from "../lib/player-sync.js";
-import { loginSchema, registerSchema } from "../lib/schemas.js";
+import { forgotPasswordSchema, loginSchema, registerSchema, resetPasswordSchema } from "../lib/schemas.js";
 import { requireAuth } from "../middleware/auth.js";
 import { rateLimit } from "../middleware/rate-limit.js";
 import type { AppEnv } from "../types.js";
@@ -15,6 +22,15 @@ import type { AppEnv } from "../types.js";
 export const authRoutes = new Hono<AppEnv>();
 
 const authRateLimit = rateLimit({ prefix: "auth", max: 20, windowMs: 15 * 60 * 1000 });
+const forgotPasswordRateLimit = rateLimit({ prefix: "forgot-password", max: 5, windowMs: 15 * 60 * 1000 });
+
+function resetBaseUrl(origin: string | undefined): string {
+  const value = origin?.trim();
+  if (value && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(value)) {
+    return value.replace(/\/+$/, "");
+  }
+  return "https://acticossportsandevents.com";
+}
 
 authRoutes.get("/roles", async (c) => {
   const db = createDb(c.env.DB);
@@ -143,6 +159,83 @@ authRoutes.post(
         },
       },
     });
+  },
+);
+
+authRoutes.post(
+  "/forgot-password",
+  forgotPasswordRateLimit,
+  zValidator("json", forgotPasswordSchema, (result, c) => {
+    if (!result.success) {
+      return c.json({ success: false, error: { message: result.error.issues[0]?.message || "Enter a valid email address" } }, 400);
+    }
+  }),
+  async (c) => {
+    const payload = c.req.valid("json");
+    const email = payload.email.trim().toLowerCase();
+    const db = createDb(c.env.DB);
+
+    const user = await db
+      .select({ id: users.id, name: users.name, email: users.email, passwordHash: users.passwordHash, isActive: users.isActive })
+      .from(users)
+      .where(eq(users.email, email))
+      .limit(1)
+      .then((rows) => rows[0]);
+
+    if (user && user.isActive) {
+      const token = await signPasswordResetToken(c.env.JWT_SECRET, { id: user.id, email: user.email }, user.passwordHash);
+      const resetUrl = `${resetBaseUrl(c.req.header("origin"))}/reset-password?token=${encodeURIComponent(token)}`;
+      const result = await sendPasswordResetEmail(c.env, {
+        name: user.name,
+        email: user.email,
+        resetUrl,
+      });
+      if (!result.sent) {
+        console.warn(`[auth] Password reset email not delivered via ${result.provider}${result.error ? `: ${result.error}` : ""}`);
+      }
+    }
+
+    return c.json({
+      success: true,
+      data: { message: "If an account exists for that email, a password reset link has been sent." },
+    });
+  },
+);
+
+authRoutes.post(
+  "/reset-password",
+  authRateLimit,
+  zValidator("json", resetPasswordSchema, (result, c) => {
+    if (!result.success) {
+      return c.json({ success: false, error: { message: result.error.issues[0]?.message || "Enter a valid new password" } }, 400);
+    }
+  }),
+  async (c) => {
+    const payload = c.req.valid("json");
+    const verified = await verifyPasswordResetToken(c.env.JWT_SECRET, payload.token);
+    if (!verified) {
+      return c.json({ success: false, error: { message: "This password reset link is invalid or has expired." } }, 400);
+    }
+
+    const db = createDb(c.env.DB);
+    const user = await db.select().from(users).where(eq(users.id, verified.userId)).limit(1).then((rows) => rows[0]);
+    if (!user || !user.isActive || user.email.toLowerCase() !== verified.email.toLowerCase()) {
+      return c.json({ success: false, error: { message: "This password reset link is invalid or has expired." } }, 400);
+    }
+
+    const currentFingerprint = await passwordHashFingerprint(user.passwordHash);
+    if (currentFingerprint !== verified.fingerprint) {
+      return c.json({ success: false, error: { message: "This password reset link has already been used or is no longer valid." } }, 400);
+    }
+
+    const passwordHash = await hashPassword(payload.password);
+    await db
+      .update(users)
+      .set({ passwordHash, updatedAt: new Date().toISOString() })
+      .where(eq(users.id, user.id));
+    await logAudit(db, user.id, "reset_password", "user", user.id, { via: "email_link" });
+
+    return c.json({ success: true, data: { message: "Your password has been updated successfully." } });
   },
 );
 

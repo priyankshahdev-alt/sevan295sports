@@ -11,7 +11,7 @@ import {
 import { adminButtonStyles as buttonStyles } from "@/components/admin/admin-ui";
 import { api, type MediaImage } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, galleryImageTitle } from "@/lib/format";
 import { resizeImageFile } from "@/lib/image";
 import { cn } from "@/lib/utils";
 
@@ -62,7 +62,10 @@ export function AdminImagesPage() {
     try {
       const dataUrl = await resizeImageFile(file, 1000);
       setUrl(dataUrl);
-      if (!name) setName(file.name.replace(/\.[^.]+$/, ""));
+      if (!name) {
+        const suggested = galleryImageTitle(file.name, "");
+        if (suggested) setName(suggested);
+      }
       setFormError(null);
     } catch (caught) {
       setFormError(caught instanceof Error ? caught.message : "Could not process the image.");

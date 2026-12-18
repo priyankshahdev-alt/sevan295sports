@@ -1,10 +1,11 @@
 import { zValidator } from "@hono/zod-validator";
-import { desc, eq } from "drizzle-orm";
+import { desc, eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 
 import { createDb } from "../db/client.js";
 import { mediaImages } from "../db/schema.js";
 import { logAudit } from "../lib/audit.js";
+import { imageResponseFromDataUrl, isDataImageUrl } from "../lib/image-response.js";
 import { mediaCreateSchema } from "../lib/schemas.js";
 import { ADMIN_ROLES, requireAuth, requireRoles } from "../middleware/auth.js";
 import type { AppEnv } from "../types.js";
@@ -13,8 +14,50 @@ export const mediaRoutes = new Hono<AppEnv>();
 
 mediaRoutes.get("/", async (c) => {
   const db = createDb(c.env.DB);
-  const rows = await db.select().from(mediaImages).orderBy(desc(mediaImages.createdAt)).execute();
-  return c.json({ success: true, data: rows });
+  const origin = new URL(c.req.url).origin;
+  const rows = await db
+    .select({
+      id: mediaImages.id,
+      name: mediaImages.name,
+      category: mediaImages.category,
+      createdBy: mediaImages.createdBy,
+      createdAt: mediaImages.createdAt,
+      externalUrl: sql<string | null>`case when ${mediaImages.url} like 'data:%' then null else ${mediaImages.url} end`,
+      hasEmbeddedImage: sql<boolean>`(${mediaImages.url} like 'data:%')`,
+    })
+    .from(mediaImages)
+    .orderBy(desc(mediaImages.createdAt))
+    .execute();
+
+  const data = rows.map(({ externalUrl, hasEmbeddedImage, ...row }) => ({
+    ...row,
+    url: hasEmbeddedImage
+      ? `${origin}/api/media/${encodeURIComponent(row.id)}/image`
+      : externalUrl ?? "",
+  }));
+
+  return c.json({ success: true, data });
+});
+
+mediaRoutes.get("/:id/image", async (c) => {
+  const db = createDb(c.env.DB);
+  const row = await db
+    .select({ url: mediaImages.url })
+    .from(mediaImages)
+    .where(eq(mediaImages.id, c.req.param("id")))
+    .limit(1)
+    .then((rows) => rows[0]);
+
+  if (!row) {
+    return c.json({ success: false, error: { message: "Image not found" } }, 404);
+  }
+
+  if (isDataImageUrl(row.url)) {
+    const response = imageResponseFromDataUrl(row.url);
+    if (response) return response;
+  }
+
+  return c.redirect(row.url);
 });
 
 mediaRoutes.post(

@@ -56,6 +56,7 @@ type ProfileSyncFields = {
   instagram?: string | null;
   emergencyContactName?: string | null;
   emergencyContactNumber?: string | null;
+  alternativeNumber?: string | null;
   playingStyle?: string | null;
   jerseyNumber?: string | null;
   jerseyName?: string | null;
@@ -72,6 +73,7 @@ export async function syncLinkedProfile(db: Db, userId: string | null | undefine
   if (fields.instagram !== undefined) values.instagram = fields.instagram;
   if (fields.emergencyContactName !== undefined) values.emergencyContactName = fields.emergencyContactName;
   if (fields.emergencyContactNumber !== undefined) values.emergencyContactNumber = fields.emergencyContactNumber;
+  if (fields.alternativeNumber !== undefined) values.alternativeNumber = fields.alternativeNumber;
   if (fields.playingStyle !== undefined) values.playingStyle = fields.playingStyle;
   if (fields.jerseyNumber !== undefined) values.jerseyNumber = fields.jerseyNumber;
   if (fields.jerseyName !== undefined) values.jerseyName = fields.jerseyName;

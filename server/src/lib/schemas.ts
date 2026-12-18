@@ -15,6 +15,15 @@ export const loginSchema = z.object({
   password: z.string().min(1, "Enter your password"),
 });
 
+export const forgotPasswordSchema = z.object({
+  email: z.string().trim().email("Enter a valid email address").max(160),
+});
+
+export const resetPasswordSchema = z.object({
+  token: z.string().min(20).max(4000),
+  password: z.string().min(8, "Password must be at least 8 characters").max(100),
+});
+
 export const roleUpdateSchema = z.object({
   roles: z.array(z.enum(roleKeys)).min(1),
 });
@@ -104,9 +113,9 @@ const tournamentBase = z.object({
   name: z.string().min(2).max(140),
   sport: z.string().min(2).max(40).default("cricket"),
   format: z.string().min(1).max(40).default("T20"),
-  status: z.enum(["upcoming", "live", "completed", "archived"]).default("upcoming"),
-  startDate: z.string().min(4).max(40),
-  endDate: z.string().min(4).max(40),
+  status: z.enum(["upcoming", "scheduled", "live", "completed", "archived"]).default("upcoming"),
+  startDate: z.string().trim().max(40).optional(),
+  endDate: z.string().trim().max(40).optional(),
   registrationOpen: z.string().max(40).optional(),
   registrationClose: z.string().max(40).optional(),
   venueId: z.string().optional(),
@@ -168,6 +177,7 @@ const playerBase = z.object({
   dateOfBirth: z.string().max(20).optional(),
   email: z.string().email().max(160).optional(),
   phone: z.string().max(40).optional(),
+  alternativeNumber: z.string().max(40).optional(),
   bloodGroup: z.string().max(10).optional(),
   instagram: z.string().max(80).optional(),
   jerseyNumber: z.string().max(10).optional(),

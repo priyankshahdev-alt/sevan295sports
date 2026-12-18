@@ -81,6 +81,7 @@ const baseNavGroups: NavGroup[] = [
         ],
       },
       { label: "Donate Your Gear", to: "/services/donate-your-gear" },
+      { label: "Business Events", to: "/services/business-events" },
     ],
   },
 ];
@@ -229,16 +230,16 @@ function DesktopNavGroup({ group }: { group: NavGroup }) {
                         >
                           <span className="flex min-w-0 items-center gap-2.5">
                             {child.logo ? (
-                              <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-lg">
+                              <span className="grid h-10 w-10 shrink-0 place-items-center overflow-hidden rounded-lg bg-surface">
                                 <img
                                   src={child.logo}
                                   alt=""
                                   loading="lazy"
-                                  className="h-full w-full object-contain"
+                                  className="h-full w-full object-cover"
                                 />
                               </span>
                             ) : (
-                              <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-surface">
+                              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-lg bg-surface">
                                 <span className="h-1.5 w-1.5 rounded-full bg-accent-dark" />
                               </span>
                             )}
@@ -399,7 +400,7 @@ function MobileNavGroup({
                                     src={child.logo}
                                     alt=""
                                     loading="lazy"
-                                    className="h-6 w-6 shrink-0 rounded object-contain"
+                                    className="h-7 w-7 shrink-0 rounded-md object-cover"
                                   />
                                 ) : (
                                   <span className="grid h-6 w-6 shrink-0 place-items-center rounded bg-surface">

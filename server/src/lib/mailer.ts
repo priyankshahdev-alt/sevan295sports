@@ -273,3 +273,56 @@ export async function sendContactConfirmationEmail(
 
   return userMail;
 }
+
+export async function sendPasswordResetEmail(
+  env: MailerEnv,
+  input: { name: string; email: string; resetUrl: string },
+): Promise<SendMailResult> {
+  const safeName = escapeHtml(input.name || "there");
+  const safeUrl = escapeHtml(input.resetUrl);
+
+  return sendMail(env, {
+    to: input.email,
+    subject: "Reset your ACTICOS password",
+    text: [
+      `Hi ${input.name || "there"},`,
+      "",
+      "We received a request to reset your ACTICOS Sports and Events password.",
+      "Open the link below to choose a new password. This link expires in 30 minutes:",
+      input.resetUrl,
+      "",
+      "If you did not request this, you can safely ignore this email — your password will stay the same.",
+      "",
+      "Best regards,",
+      "ACTICOS Sports and Events",
+    ].join("\n"),
+    html: `
+      <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; background: #f6f6f4; padding: 24px; color: #0a0a0a;">
+        <div style="background: #0a0a0a; color: #ffffff; padding: 20px 24px; border-radius: 12px 12px 0 0;">
+          <p style="margin: 0; font-size: 11px; letter-spacing: 2px; text-transform: uppercase; color: #b7f24d; font-weight: 700;">ACTICOS Sports and Events</p>
+          <h1 style="margin: 8px 0 0; font-size: 22px; color: #ffffff;">Reset your password</h1>
+        </div>
+        <div style="background: #ffffff; padding: 24px; border: 1px solid #e7e7e3; border-top: 0; border-radius: 0 0 12px 12px;">
+          <p style="margin: 0 0 14px; font-size: 14px; line-height: 1.6; color: #334155;">Hi ${safeName},</p>
+          <p style="margin: 0 0 18px; font-size: 14px; line-height: 1.6; color: #334155;">
+            We received a request to change the password for your ACTICOS Sports and Events account.
+            Click the button below to choose a new password. This link is valid for 30 minutes.
+          </p>
+          <a href="${safeUrl}" style="display: inline-block; background: #b7f24d; color: #0a0a0a; font-weight: 700; text-decoration: none; padding: 12px 22px; border-radius: 999px; font-size: 14px;">
+            Change my password
+          </a>
+          <p style="margin: 18px 0 0; font-size: 12px; line-height: 1.6; color: #64748b;">
+            Or copy and paste this link into your browser:<br />
+            <a href="${safeUrl}" style="color: #0a0a0a; word-break: break-all;">${safeUrl}</a>
+          </p>
+          <p style="margin: 18px 0 0; font-size: 12px; line-height: 1.6; color: #64748b;">
+            If you did not request this password change, you can safely ignore this email — your password will remain unchanged.
+          </p>
+          <p style="margin: 20px 0 0; font-size: 12px; color: #64748b;">
+            ACTICOS Sports and Events · Mumbai, India
+          </p>
+        </div>
+      </div>
+    `,
+  });
+}

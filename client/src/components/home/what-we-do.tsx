@@ -5,7 +5,6 @@ import { Link } from "react-router-dom";
 import { SectionHeading } from "@/components/home/section-heading";
 import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { EDITORIAL_PHOTOS } from "@/lib/tournament-images";
 import { Reveal, useGsapStagger } from "@/motion";
 
 type CapabilityPillar = {
@@ -21,7 +20,7 @@ type CapabilityPillar = {
 const pillars: CapabilityPillar[] = [
   {
     number: "01",
-    title: "Premium cricket tournament",
+    title: "Premium Cricket Tournaments",
     description: "Professionally managed open, corporate and community tournaments with structured formats and fixtures.",
     image: "/images/editorial/premium-cricket-tournament.jpg",
     imageAlt: "Premium cricket tournament in progress on a curated turf ground",
@@ -30,7 +29,7 @@ const pillars: CapabilityPillar[] = [
   },
   {
     number: "02",
-    title: "Corporate sports tournament",
+    title: "Corporate Sports Tournaments",
     description: "Turnkey corporate sporting events built for engagement, hospitality and team spirit.",
     image: "/images/editorial/corporate-leagues.jpg",
     imageAlt: "Corporate cricket league teams huddled together before a match",
@@ -41,8 +40,8 @@ const pillars: CapabilityPillar[] = [
     number: "03",
     title: "End-to-end event services",
     description: "Strategic planning, venue coordination, officiating, hospitality and on-ground execution.",
-    image: EDITORIAL_PHOTOS.venueOperations,
-    imageAlt: "Prepared wooden cricket stumps and gleaming leather ball on match-ready pitch",
+    image: "/images/editorial/end-to-end-event-services.jpg",
+    imageAlt: "Floodlit cricket ground at sunset with stumps and ball ready for play",
     icon: MapPin,
     to: "/services",
   },

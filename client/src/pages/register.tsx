@@ -1,8 +1,7 @@
 import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail, Phone, UserRound } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useState, type CSSProperties, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 
-import { AuthSuccessOverlay } from "@/components/animations/auth-success-overlay";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { buttonStyles } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -37,9 +36,13 @@ export function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [transition, setTransition] = useState<{ name: string } | null>(null);
 
   const score = passwordScore(password);
+  // Keep the passcode fields as masked text inputs so browsers do not autofill or
+  // generate a random password during sign-up.
+  const maskedInputStyle: CSSProperties | undefined = showPassword
+    ? undefined
+    : ({ WebkitTextSecurity: "disc" } as CSSProperties);
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -56,14 +59,14 @@ export function RegisterPage() {
 
     setSubmitting(true);
     try {
-      const newUser = await register({
+      await register({
         name: name.trim(),
         email: email.trim(),
         password,
         phone: phone.trim() || undefined,
         role: "player",
       });
-      setTransition({ name: newUser.name });
+      navigate("/dashboard", { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to create your account. Please try again.");
     } finally {
@@ -92,7 +95,7 @@ export function RegisterPage() {
         </div>
       ) : null}
 
-      <form className="space-y-4" onSubmit={handleSubmit}>
+      <form className="space-y-4" onSubmit={handleSubmit} autoComplete="off">
         <div>
           <label htmlFor="fullName" className="mb-1.5 block text-xs font-semibold text-ink">
             Full name
@@ -159,13 +162,19 @@ export function RegisterPage() {
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
               <input
                 id="password"
-                type={showPassword ? "text" : "password"}
+                type="text"
                 required
                 minLength={8}
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 placeholder="Min. 8 characters"
-                autoComplete="new-password"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-1p-ignore
+                data-lpignore="true"
+                style={maskedInputStyle}
                 className={fieldClass}
               />
               <button
@@ -208,13 +217,19 @@ export function RegisterPage() {
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-ink-soft" />
               <input
                 id="confirmPassword"
-                type={showPassword ? "text" : "password"}
+                type="text"
                 required
                 minLength={8}
                 value={confirmPassword}
                 onChange={(event) => setConfirmPassword(event.target.value)}
                 placeholder="Re-enter password"
-                autoComplete="new-password"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="off"
+                spellCheck={false}
+                data-1p-ignore
+                data-lpignore="true"
+                style={maskedInputStyle}
                 className={fieldClass}
               />
             </div>
@@ -241,14 +256,6 @@ export function RegisterPage() {
           {!submitting ? <ArrowRight className="h-4 w-4" /> : null}
         </button>
       </form>
-
-      {transition ? (
-        <AuthSuccessOverlay
-          name={transition.name}
-          mode="register"
-          onComplete={() => navigate("/dashboard/id-card", { replace: true })}
-        />
-      ) : null}
     </AuthShell>
   );
 }

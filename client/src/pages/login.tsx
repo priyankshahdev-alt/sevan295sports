@@ -1,8 +1,7 @@
-import { AlertCircle, ArrowRight, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { AlertCircle, ArrowRight, CheckCircle2, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 
-import { AuthSuccessOverlay } from "@/components/animations/auth-success-overlay";
 import { AuthShell } from "@/components/auth/auth-shell";
 import { buttonStyles } from "@/components/ui/button";
 import { useAuth } from "@/lib/auth";
@@ -15,7 +14,9 @@ export function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
-  const from = (location.state as { from?: string } | null)?.from;
+  const locationState = location.state as { from?: string; notice?: string } | null;
+  const from = locationState?.from;
+  const notice = locationState?.notice;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -23,9 +24,6 @@ export function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [transition, setTransition] = useState<{ name: string; destination: string; mode: "user" | "admin" } | null>(
-    null,
-  );
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -34,11 +32,8 @@ export function LoginPage() {
     try {
       const user = await login(email.trim(), password, remember);
       const staff = user.roles.some(isStaffRole);
-      setTransition({
-        name: user.name,
-        destination: from ?? (staff ? "/admin" : "/dashboard"),
-        mode: staff ? "admin" : "user",
-      });
+      const destination = from ?? (staff ? "/admin" : "/dashboard");
+      navigate(destination, { replace: true });
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Unable to sign in. Please try again.");
     } finally {
@@ -68,6 +63,12 @@ export function LoginPage() {
         </div>
       }
     >
+      {notice ? (
+        <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-ink/15 bg-accent/25 p-3 text-sm font-medium text-ink">
+          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+          {notice}
+        </div>
+      ) : null}
       {error ? (
         <div className="mb-4 flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -132,7 +133,7 @@ export function LoginPage() {
             />
             Remember me
           </label>
-          <Link to="/contact" className="font-semibold text-ink hover:underline">
+          <Link to="/forgot-password" className="font-semibold text-ink hover:underline">
             Forgot password?
           </Link>
         </div>
@@ -147,14 +148,6 @@ export function LoginPage() {
           {!submitting ? <ArrowRight className="h-4 w-4" /> : null}
         </button>
       </form>
-
-      {transition ? (
-        <AuthSuccessOverlay
-          name={transition.name}
-          mode={transition.mode}
-          onComplete={() => navigate(transition.destination, { replace: true })}
-        />
-      ) : null}
     </AuthShell>
   );
 }

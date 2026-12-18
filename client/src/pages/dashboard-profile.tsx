@@ -31,6 +31,7 @@ type ProfileForm = {
   name: string;
   email: string;
   phone: string;
+  alternativeNumber: string;
   avatarUrl: string;
   playerInitials: string;
   dateOfBirth: string;
@@ -51,15 +52,20 @@ const fieldClass =
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 const playingStyles = ["Batsman", "Bowler", "All-rounder", "Wicketkeeper"];
-const sleeveTypes = ["Full Sleeve", "Half Sleeve", "Sleeveless"];
+const sleeveTypes = ["Full Sleeve", "Half Sleeve"];
 const tshirtSizes = ["S (36)", "M (40)", "L (44)", "XL (48)", "XXL (52)"];
 const trackPantSizes = ["S (30)", "M (32)", "L (34)", "XL (36)", "XXL (38)"];
+const OTHER_SIZE = "Other";
 
-function FieldLabel({ htmlFor, children }: { htmlFor: string; children: ReactNode }) {
+function FieldLabel({ htmlFor, children, required = true }: { htmlFor: string; children: ReactNode; required?: boolean }) {
   return (
     <label htmlFor={htmlFor} className="mb-1.5 block text-xs font-semibold text-ink">
       {children}
-      <span className="ml-0.5 text-red-500" aria-hidden>*</span>
+      {required ? (
+        <span className="ml-0.5 text-red-500" aria-hidden>*</span>
+      ) : (
+        <span className="ml-1 font-normal text-ink-soft">(optional)</span>
+      )}
     </label>
   );
 }
@@ -78,6 +84,7 @@ function emptyForm(): ProfileForm {
     name: "",
     email: "",
     phone: "",
+    alternativeNumber: "",
     avatarUrl: "",
     playerInitials: "",
     dateOfBirth: "",
@@ -100,6 +107,7 @@ function formFromResponse(data: ProfileResponse): ProfileForm {
     name: data.user.name,
     email: data.user.email,
     phone: data.user.phone ?? "",
+    alternativeNumber: profile?.alternativeNumber ?? "",
     avatarUrl: data.user.avatarUrl ?? "",
     playerInitials: profile?.playerInitials ?? "",
     dateOfBirth: profile?.dateOfBirth ?? "",
@@ -168,7 +176,22 @@ export function DashboardProfilePage() {
   const [requesting, setRequesting] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
   const [invalidFields, setInvalidFields] = useState<Set<string>>(new Set());
+  const [tshirtCustomMode, setTshirtCustomMode] = useState(false);
+  const [tshirtCustomValue, setTshirtCustomValue] = useState("");
+  const [trackCustomMode, setTrackCustomMode] = useState(false);
+  const [trackCustomValue, setTrackCustomValue] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
+
+  const applyLoadedForm = (data: ProfileResponse) => {
+    const next = formFromResponse(data);
+    setForm(next);
+    const nextTshirtCustom = Boolean(next.tshirtSize) && !tshirtSizes.includes(next.tshirtSize);
+    const nextTrackCustom = Boolean(next.trackPantSize) && !trackPantSizes.includes(next.trackPantSize);
+    setTshirtCustomMode(nextTshirtCustom);
+    setTshirtCustomValue(nextTshirtCustom ? next.tshirtSize : "");
+    setTrackCustomMode(nextTrackCustom);
+    setTrackCustomValue(nextTrackCustom ? next.trackPantSize : "");
+  };
 
   useEffect(() => {
     let active = true;
@@ -178,7 +201,7 @@ export function DashboardProfilePage() {
       .profile(token)
       .then((data) => {
         if (!active) return;
-        setForm(formFromResponse(data));
+        applyLoadedForm(data);
         setStatus(data.status);
         setEditRequest(data.request);
       })
@@ -219,7 +242,7 @@ export function DashboardProfilePage() {
       api
         .profile(token)
         .then((data) => {
-          setForm(formFromResponse(data));
+          applyLoadedForm(data);
           setStatus(data.status);
           setEditRequest(data.request);
         })
@@ -290,8 +313,18 @@ export function DashboardProfilePage() {
         { key: "jerseyNumber", value: form.jerseyNumber, label: "Jersey number", elementId: "profile-jersey" },
         { key: "jerseyName", value: form.jerseyName, label: "Name on jersey", elementId: "profile-jersey-name" },
         { key: "sleeveType", value: form.sleeveType, label: "Sleeve type", elementId: "profile-sleeve" },
-        { key: "tshirtSize", value: form.tshirtSize, label: "T-shirt size", elementId: "profile-tshirt" },
-        { key: "trackPantSize", value: form.trackPantSize, label: "Track pant size", elementId: "profile-track" },
+        {
+          key: "tshirtSize",
+          value: tshirtCustomMode ? tshirtCustomValue : form.tshirtSize,
+          label: "T-shirt size",
+          elementId: tshirtCustomMode ? "profile-tshirt-other" : "profile-tshirt",
+        },
+        {
+          key: "trackPantSize",
+          value: trackCustomMode ? trackCustomValue : form.trackPantSize,
+          label: "Track pant size",
+          elementId: trackCustomMode ? "profile-track-other" : "profile-track",
+        },
       ];
       const missing = checks.filter((field) => !field.value.trim());
       if (missing.length > 0) {
@@ -310,6 +343,7 @@ export function DashboardProfilePage() {
       name: form.name.trim(),
       email: form.email.trim(),
       phone: clean(form.phone),
+      alternativeNumber: clean(form.alternativeNumber),
       avatarUrl: form.avatarUrl || null,
       playerInitials: clean(form.playerInitials),
       dateOfBirth: clean(form.dateOfBirth),
@@ -321,13 +355,13 @@ export function DashboardProfilePage() {
       jerseyNumber: clean(form.jerseyNumber),
       jerseyName: clean(form.jerseyName),
       sleeveType: clean(form.sleeveType),
-      tshirtSize: clean(form.tshirtSize),
-      trackPantSize: clean(form.trackPantSize),
+      tshirtSize: clean(tshirtCustomMode ? tshirtCustomValue : form.tshirtSize),
+      trackPantSize: clean(trackCustomMode ? trackCustomValue : form.trackPantSize),
     };
 
     try {
       const result = await api.updateProfile(token, payload);
-      setForm(formFromResponse(result));
+      applyLoadedForm(result);
       setInvalidFields(new Set());
       setStatus(result.status);
       setEditRequest(result.request);
@@ -547,7 +581,19 @@ export function DashboardProfilePage() {
                         className={fieldClass}
                       />
                     </div>
-                    <div className="sm:col-span-2">
+                    <div>
+                      <FieldLabel htmlFor="profile-alternative" required={false}>Alternative Number</FieldLabel>
+                      <input
+                        id="profile-alternative"
+                        type="tel"
+                        maxLength={40}
+                        value={form.alternativeNumber}
+                        onChange={(event) => update("alternativeNumber", event.target.value)}
+                        placeholder="+91 98765 43210"
+                        className={fieldClass}
+                      />
+                    </div>
+                    <div>
                       <FieldLabel htmlFor="profile-email">Email</FieldLabel>
                       <input
                         id="profile-email"
@@ -689,8 +735,18 @@ export function DashboardProfilePage() {
                       <select
                         id="profile-tshirt"
                         aria-invalid={invalidFields.has("tshirtSize")}
-                        value={form.tshirtSize}
-                        onChange={(event) => update("tshirtSize", event.target.value)}
+                        value={tshirtCustomMode ? OTHER_SIZE : tshirtSizes.includes(form.tshirtSize) ? form.tshirtSize : ""}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value === OTHER_SIZE) {
+                            setTshirtCustomMode(true);
+                            update("tshirtSize", tshirtCustomValue);
+                          } else {
+                            setTshirtCustomMode(false);
+                            setTshirtCustomValue("");
+                            update("tshirtSize", value);
+                          }
+                        }}
                         className={fieldClass}
                       >
                         <option value="">Select t-shirt size</option>
@@ -699,18 +755,41 @@ export function DashboardProfilePage() {
                             {size}
                           </option>
                         ))}
-                        {form.tshirtSize && !tshirtSizes.includes(form.tshirtSize) ? (
-                          <option value={form.tshirtSize}>{form.tshirtSize}</option>
-                        ) : null}
+                        <option value={OTHER_SIZE}>Other (enter size manually)</option>
                       </select>
+                      {tshirtCustomMode ? (
+                        <input
+                          id="profile-tshirt-other"
+                          aria-label="Enter t-shirt size manually"
+                          aria-invalid={invalidFields.has("tshirtSize")}
+                          maxLength={20}
+                          value={tshirtCustomValue}
+                          onChange={(event) => {
+                            setTshirtCustomValue(event.target.value);
+                            update("tshirtSize", event.target.value);
+                          }}
+                          placeholder="Enter your t-shirt size (e.g. 3XL)"
+                          className={cn(fieldClass, "mt-2")}
+                        />
+                      ) : null}
                     </div>
                     <div>
                       <FieldLabel htmlFor="profile-track">Track Pant Size</FieldLabel>
                       <select
                         id="profile-track"
                         aria-invalid={invalidFields.has("trackPantSize")}
-                        value={form.trackPantSize}
-                        onChange={(event) => update("trackPantSize", event.target.value)}
+                        value={trackCustomMode ? OTHER_SIZE : trackPantSizes.includes(form.trackPantSize) ? form.trackPantSize : ""}
+                        onChange={(event) => {
+                          const value = event.target.value;
+                          if (value === OTHER_SIZE) {
+                            setTrackCustomMode(true);
+                            update("trackPantSize", trackCustomValue);
+                          } else {
+                            setTrackCustomMode(false);
+                            setTrackCustomValue("");
+                            update("trackPantSize", value);
+                          }
+                        }}
                         className={fieldClass}
                       >
                         <option value="">Select track pant size</option>
@@ -719,10 +798,23 @@ export function DashboardProfilePage() {
                             {size}
                           </option>
                         ))}
-                        {form.trackPantSize && !trackPantSizes.includes(form.trackPantSize) ? (
-                          <option value={form.trackPantSize}>{form.trackPantSize}</option>
-                        ) : null}
+                        <option value={OTHER_SIZE}>Other (enter size manually)</option>
                       </select>
+                      {trackCustomMode ? (
+                        <input
+                          id="profile-track-other"
+                          aria-label="Enter track pant size manually"
+                          aria-invalid={invalidFields.has("trackPantSize")}
+                          maxLength={20}
+                          value={trackCustomValue}
+                          onChange={(event) => {
+                            setTrackCustomValue(event.target.value);
+                            update("trackPantSize", event.target.value);
+                          }}
+                          placeholder="Enter your track pant size (e.g. 40)"
+                          className={cn(fieldClass, "mt-2")}
+                        />
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -867,6 +959,7 @@ export function DashboardProfilePage() {
                   <InfoRow label="Full name" value={form.name} />
                   <InfoRow label="Email" value={form.email} />
                   <InfoRow label="CricHeroes Regis. No." value={form.phone} />
+                  <InfoRow label="Alternative number" value={form.alternativeNumber} />
                   <InfoRow label="Date of birth" value={form.dateOfBirth ? formatDate(form.dateOfBirth) : null} />
                   <InfoRow label="Blood group" value={form.bloodGroup} />
                   <InfoRow label="Instagram ID" value={form.instagram} />

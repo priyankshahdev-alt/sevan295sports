@@ -32,7 +32,7 @@ const channelMeta: Record<string, { icon: LucideIcon; tone: Tone }> = {
 };
 
 const fieldClass =
-  "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-ink";
+  "h-11 w-full rounded-xl border border-line bg-white px-3.5 text-sm text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-[#b7f24d] focus:ring-4 focus:ring-[#b7f24d]/25";
 
 export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
@@ -82,14 +82,33 @@ export function ContactPage() {
               const Icon = meta.icon;
               return (
                 <StaggerItem key={channel.title}>
-                  <div className="h-full rounded-2xl border border-line bg-white p-5">
+                  <div className="h-full rounded-2xl border border-line bg-white p-5 transition-colors hover:border-[#b7f24d]">
                     <span className={cn("grid h-10 w-10 place-items-center rounded-xl", toneIcon[meta.tone])}>
                       <Icon className="h-5 w-5" strokeWidth={1.9} />
                     </span>
                     <p className="mt-3.5 text-xs font-semibold text-ink-soft">
                       {channel.title}
                     </p>
-                    <p className="mt-1 text-sm font-semibold leading-snug text-ink">{channel.value}</p>
+                    {channel.title === "Email" ? (
+                      <div className="mt-1 space-y-1">
+                        <a
+                          href={`mailto:${channel.value}`}
+                          className="block break-all text-sm font-semibold leading-snug text-ink transition hover:text-flame-700"
+                        >
+                          {channel.value}
+                        </a>
+                        {channel.secondaryValue ? (
+                          <a
+                            href={`mailto:${channel.secondaryValue}`}
+                            className="block break-all text-sm font-semibold leading-snug text-ink transition hover:text-flame-700"
+                          >
+                            {channel.secondaryValue}
+                          </a>
+                        ) : null}
+                      </div>
+                    ) : (
+                      <p className="mt-1 text-sm font-semibold leading-snug text-ink">{channel.value}</p>
+                    )}
                   </div>
                 </StaggerItem>
               );
@@ -125,7 +144,11 @@ export function ContactPage() {
               </div>
             ) : null}
 
-            <form className="rounded-2xl border border-line bg-surface p-6 sm:p-8" onSubmit={handleSubmit}>
+            <form
+              className="relative overflow-hidden rounded-2xl border border-line bg-surface p-6 pt-7 shadow-[0_18px_40px_-30px_rgba(10,10,10,0.3)] sm:p-8 sm:pt-9"
+              onSubmit={handleSubmit}
+            >
+              <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-[#b7f24d]" />
               <div className="grid gap-4 sm:grid-cols-2">
                 <div>
                   <label htmlFor="name" className="mb-1.5 block text-xs font-semibold text-ink">
@@ -159,6 +182,12 @@ export function ContactPage() {
                       <option>Domestic cricket tour</option>
                       <option>International cricket tour</option>
                     </optgroup>
+                    <optgroup label="Business Events">
+                      <option>Corporate Meetings &amp; Offsites</option>
+                      <option>Incentive Travel &amp; Experiences</option>
+                      <option>Conference &amp; Summit Management</option>
+                      <option>Exhibition &amp; Expo Management</option>
+                    </optgroup>
                     <optgroup label="Business verticals">
                       <option>ActiCAST — Broadcasting &amp; live streaming</option>
                       <option>ActiSCORE — Sports technology &amp; scoring</option>
@@ -185,14 +214,18 @@ export function ContactPage() {
                     required
                     rows={5}
                     placeholder="Tell us about your team, dates, city or requirement…"
-                    className="w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-ink"
+                    className="w-full rounded-xl border border-line bg-white px-3.5 py-3 text-sm text-ink outline-none transition placeholder:text-ink-soft/60 focus:border-[#b7f24d] focus:ring-4 focus:ring-[#b7f24d]/25"
                   />
                 </div>
               </div>
 
               <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <p className="text-xs text-ink-soft">We never share your details with third parties.</p>
-                <button type="submit" disabled={submitting} className={buttonStyles({ size: "md", className: "justify-center" })}>
+                <button
+                  type="submit"
+                  disabled={submitting}
+                  className={buttonStyles({ size: "md", className: "justify-center focus-visible:ring-[#b7f24d]" })}
+                >
                   {submitting ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                   {submitting ? "Sending…" : "Send message"}
                 </button>
@@ -235,13 +268,24 @@ export function ContactPage() {
                   </details>
                 ))}
               </div>
-              <a
-                href="mailto:acticossportsandevents@gmail.com"
-                className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-ink transition hover:underline"
-              >
-                Still need help? Email us
-                <ArrowRight className="h-4 w-4" />
-              </a>
+              <div className="mt-5 space-y-1.5">
+                <a
+                  href="mailto:acticossportsandevents@gmail.com"
+                  className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink transition hover:underline"
+                >
+                  Still need help? Email us
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
+                  <a href="mailto:acticossportsandevents@gmail.com" className="font-medium text-ink transition hover:underline">
+                    acticossportsandevents@gmail.com
+                  </a>
+                  <span aria-hidden>·</span>
+                  <a href="mailto:acticossports@gmail.com" className="font-medium text-ink transition hover:underline">
+                    acticossports@gmail.com
+                  </a>
+                </p>
+              </div>
             </div>
           </div>
         </Container>

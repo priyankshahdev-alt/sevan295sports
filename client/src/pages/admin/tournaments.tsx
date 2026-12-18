@@ -22,7 +22,7 @@ import { resizeImageFile } from "@/lib/image";
 import { tournamentImage } from "@/lib/tournament-images";
 import { cn } from "@/lib/utils";
 
-const statusOptions = ["upcoming", "live", "completed", "archived"] as const;
+const statusOptions = ["upcoming", "scheduled", "live", "completed", "archived"] as const;
 const formatOptions = ["T20", "T10", "ODI"] as const;
 const categoryOptions = [
   { value: "open", label: "Open" },
@@ -73,6 +73,7 @@ const emptyForm: TournamentForm = {
 
 function statusTone(status: string) {
   if (status === "live") return "border-red-200 bg-red-50 text-red-700";
+  if (status === "scheduled") return "border-sky-200 bg-sky-50 text-sky-700";
   if (status === "completed") return "border-emerald-200 bg-emerald-50 text-emerald-700";
   if (status === "archived") return "border-line bg-surface text-ink-soft";
   return "border-ink/15 bg-accent/25 text-ink";
@@ -257,8 +258,8 @@ export function AdminTournamentsPage() {
 
     const payload: TournamentInput = {
       name: form.name.trim(),
-      startDate: form.startDate,
-      endDate: form.endDate,
+      startDate: form.startDate.trim(),
+      endDate: form.endDate.trim(),
       format: form.format,
       status: form.status,
       venueId: form.venueId || undefined,
@@ -733,11 +734,11 @@ export function AdminTournamentsPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label htmlFor="tn-start" className={adminLabelClass}>Start date</label>
-              <AdminDateInput id="tn-start" required value={form.startDate} onChange={(value) => update("startDate", value)} ariaLabel="Start date" placeholder="Select start date" />
+              <AdminDateInput id="tn-start" value={form.startDate} onChange={(value) => update("startDate", value)} ariaLabel="Start date" placeholder="Select start date" />
             </div>
             <div>
               <label htmlFor="tn-end" className={adminLabelClass}>End date</label>
-              <AdminDateInput id="tn-end" required value={form.endDate} onChange={(value) => update("endDate", value)} ariaLabel="End date" placeholder="Select end date" />
+              <AdminDateInput id="tn-end" value={form.endDate} onChange={(value) => update("endDate", value)} ariaLabel="End date" placeholder="Select end date" />
             </div>
           </div>
 

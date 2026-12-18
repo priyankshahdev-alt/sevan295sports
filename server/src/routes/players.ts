@@ -169,6 +169,7 @@ playerRoutes.post(
           dateOfBirth: payload.dateOfBirth ?? null,
           email: payload.email ?? null,
           phone: payload.phone ?? null,
+          alternativeNumber: payload.alternativeNumber ?? null,
           bloodGroup: payload.bloodGroup ?? null,
           instagram: payload.instagram ?? null,
           jerseyNumber: payload.jerseyNumber ?? null,
@@ -200,6 +201,7 @@ playerRoutes.post(
           instagram: payload.instagram,
           emergencyContactName: payload.emergencyContactName,
           emergencyContactNumber: payload.emergencyContactNumber,
+          alternativeNumber: payload.alternativeNumber,
           playingStyle: styleFromRole(payload.role),
           jerseyNumber: payload.jerseyNumber,
           jerseyName: payload.jerseyName,
@@ -270,6 +272,7 @@ playerRoutes.patch(
     if (payload.dateOfBirth !== undefined) values.dateOfBirth = payload.dateOfBirth;
     if (payload.email !== undefined) values.email = payload.email;
     if (payload.phone !== undefined) values.phone = payload.phone;
+    if (payload.alternativeNumber !== undefined) values.alternativeNumber = payload.alternativeNumber;
     if (payload.bloodGroup !== undefined) values.bloodGroup = payload.bloodGroup;
     if (payload.instagram !== undefined) values.instagram = payload.instagram;
     if (payload.jerseyNumber !== undefined) values.jerseyNumber = payload.jerseyNumber;
@@ -311,6 +314,7 @@ playerRoutes.patch(
           instagram: payload.instagram,
           emergencyContactName: payload.emergencyContactName,
           emergencyContactNumber: payload.emergencyContactNumber,
+          alternativeNumber: payload.alternativeNumber,
           playingStyle: payload.role !== undefined ? styleFromRole(payload.role) : undefined,
           jerseyNumber: payload.jerseyNumber,
           jerseyName: payload.jerseyName,

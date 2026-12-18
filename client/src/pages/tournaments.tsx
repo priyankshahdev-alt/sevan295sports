@@ -49,7 +49,11 @@ export function TournamentsPage() {
   const filterTabs: TabItem<Filter>[] = useMemo(
     () => [
       { id: "all", label: "All", count: items.length },
-      { id: "upcoming", label: "Upcoming", count: items.filter((i) => i.status === "upcoming").length },
+      {
+        id: "upcoming",
+        label: "Upcoming",
+        count: items.filter((i) => i.status === "upcoming" || i.status === "scheduled").length,
+      },
       { id: "completed", label: "Completed", count: items.filter((i) => i.status === "completed").length },
     ],
     [items],
@@ -58,7 +62,10 @@ export function TournamentsPage() {
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
     return items.filter((tournament) => {
-      const matchesStatus = active === "all" || tournament.status === active;
+      const matchesStatus =
+        active === "all" ||
+        tournament.status === active ||
+        (active === "upcoming" && tournament.status === "scheduled");
       const matchesQuery =
         !term ||
         tournament.name.toLowerCase().includes(term) ||

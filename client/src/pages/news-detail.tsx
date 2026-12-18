@@ -104,11 +104,13 @@ export function NewsDetailPage() {
       <section className="bg-surface py-14 lg:py-20">
         <Container className="max-w-4xl">
           {item.imageUrl ? (
-            <img
-              src={item.imageUrl}
-              alt={item.title}
-              className="mb-8 max-h-[480px] w-full rounded-2xl border border-line object-cover"
-            />
+            <div className="mb-8 flex justify-center">
+              <img
+                src={item.imageUrl}
+                alt={item.title}
+                className="h-auto w-full rounded-2xl border border-line object-contain"
+              />
+            </div>
           ) : null}
           <article className="rounded-2xl border border-line bg-white p-7 text-base leading-8 text-ink-soft sm:p-10">
             {(item.body || item.excerpt || "")

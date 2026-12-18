@@ -271,6 +271,131 @@ export const services: Service[] = [
       },
     ],
   },
+  {
+    slug: "business-events",
+    title: "Business Events",
+    tagline: "Corporate meetings, incentive travel, conferences and exhibitions — planned and delivered end to end.",
+    description:
+      "From board meetings and leadership offsites to incentive travel, conferences and exhibitions, we manage venue sourcing, travel, production, branding, hospitality and on-ground operations under one accountable team.",
+    image: "/images/business-events/corporate-meetings.jpg",
+    imageAlt: "Corporate conference and business event managed by ACTICOS Sports and Events",
+    ctaLabel: "Plan a Business Event",
+    highlights: [
+      "Corporate meetings, offsites & sales meets",
+      "Incentive travel across India & overseas",
+      "Conference management & delegate operations",
+      "Exhibition planning, booths & exhibitor support",
+    ],
+    features: [
+      {
+        title: "Meetings & offsites",
+        description: "Board meetings, leadership gatherings, sales conferences and team offsites planned end to end.",
+      },
+      {
+        title: "Incentive travel",
+        description: "Destination selection, flights, hotels, experiences and group hospitality in India and abroad.",
+      },
+      {
+        title: "Conferences & exhibitions",
+        description: "Venue planning, delegate registration, AV production, booths, branding and live on-ground operations.",
+      },
+    ],
+  },
+];
+
+export type BusinessEventService = {
+  slug: string;
+  title: string;
+  shortTitle: string;
+  tagline: string;
+  description: string;
+  image: string;
+  thumb: string;
+  imageAlt: string;
+  highlights: string[];
+};
+
+export const businessEventServices: BusinessEventService[] = [
+  {
+    slug: "corporate-meetings-business-events",
+    title: "Corporate Meetings & Offsites",
+    shortTitle: "Meetings",
+    tagline:
+      "Board meetings, leadership gatherings, sales meets, corporate offsites and end-to-end business event management.",
+    description:
+      "From boardrooms and leadership summits to annual sales meets and corporate offsites, ACTICOS plans and delivers business events end to end. Venue sourcing, guest travel, staging, production, hospitality and on-ground execution are managed by one accountable team so every gathering reflects the standards of your organisation.",
+    image: "/images/business-events/corporate-meetings.jpg",
+    thumb: "/images/business-events/corporate-meetings-thumb.jpg",
+    imageAlt: "Corporate leadership conference with a speaker on stage before a full delegation",
+    highlights: [
+      "Board meetings & leadership summits",
+      "Annual sales meets & town halls",
+      "Corporate offsites & strategy retreats",
+      "Venue sourcing, staging & production",
+      "Guest travel, stay & hospitality",
+      "Branding, AV & live operations",
+    ],
+  },
+  {
+    slug: "incentive-travel",
+    title: "Incentive Travel & Experiences",
+    shortTitle: "Incentives",
+    tagline:
+      "Destination selection, hotels, flights, transportation, experiences, hospitality and group travel management in India and international destinations.",
+    description:
+      "Reward top performers and build lasting teams with thoughtfully designed incentive travel. We curate destinations, negotiate hotels and flights, manage group transfers, design local experiences and host every evening — whether the group is travelling within India or overseas.",
+    image: "/images/business-events/incentive-travel.jpg",
+    thumb: "/images/business-events/incentive-travel-thumb.jpg",
+    imageAlt: "Outdoor destination incentive dinner with guests seated under palm trees at sunset",
+    highlights: [
+      "Destination selection & itinerary design",
+      "Flights, hotels & group transportation",
+      "Curated local experiences & excursions",
+      "Welcome evenings & awards nights",
+      "Visa assistance & travel documentation",
+      "Dedicated tour managers on the ground",
+    ],
+  },
+  {
+    slug: "conference-management",
+    title: "Conference & Summit Management",
+    shortTitle: "Conferences",
+    tagline:
+      "Venue planning, registrations, delegate management, AV, technical production, branding, hospitality and live operations.",
+    description:
+      "From single-track summits to multi-day industry conferences, we manage the entire delegate journey. Venue planning, online registrations, speaker coordination, stage design, AV and technical production, sponsor branding, hospitality and live show calling are delivered with precision.",
+    image: "/images/business-events/conference-management.jpg",
+    thumb: "/images/business-events/conference-management-thumb.jpg",
+    imageAlt: "Industry conference panel discussion on a professionally produced stage",
+    highlights: [
+      "Venue planning & floor management",
+      "Online registration & delegate support",
+      "Speaker & agenda coordination",
+      "AV, LED, staging & technical production",
+      "Sponsor branding & exhibition zones",
+      "Hospitality & live show operations",
+    ],
+  },
+  {
+    slug: "exhibition-event-management",
+    title: "Exhibition & Expo Management",
+    shortTitle: "Exhibitions",
+    tagline:
+      "Exhibition planning, booth coordination, branding, production, exhibitor support, logistics and complete on-ground management.",
+    description:
+      "We bring exhibitors, brands and audiences together in spaces that work. From exhibition layout and stall design to booth fabrication, exhibitor onboarding, signage, logistics, security and on-ground operations, every detail is coordinated so exhibitors can focus on conversations that matter.",
+    image: "/images/business-events/exhibition-management.jpg",
+    thumb: "/images/business-events/exhibition-management-thumb.jpg",
+    imageAlt: "Designed exhibition booths and visitors in a modern convention hall",
+    highlights: [
+      "Exhibition planning & floor layouts",
+      "Booth design, fabrication & branding",
+      "Exhibitor onboarding & support desk",
+      "Signage, wayfinding & visitor registration",
+      "Logistics, storage & venue coordination",
+      "Complete on-ground operations team",
+    ],
+  },
 ];
 
 export type BusinessVertical = {
@@ -585,7 +710,7 @@ export const careers: {
   },
 ];
 
-export type TournamentStatus = "Upcoming" | "Live" | "Completed";
+export type TournamentStatus = "Upcoming" | "Scheduled" | "Live" | "Completed";
 
 export type Tournament = {
   id: string;
@@ -601,8 +726,12 @@ export type Tournament = {
   imageUrl?: string | null;
 };
 
-export const contactChannels = [
-  { title: "Email", value: "acticossportsandevents@gmail.com" },
+export const contactChannels: { title: string; value: string; secondaryValue?: string }[] = [
+  {
+    title: "Email",
+    value: "acticossportsandevents@gmail.com",
+    secondaryValue: "acticossports@gmail.com",
+  },
   { title: "Phone", value: "+91 99303 44130" },
   {
     title: "Registered Office",

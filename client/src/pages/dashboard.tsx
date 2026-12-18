@@ -108,7 +108,9 @@ export function DashboardPage() {
 
   if (!user) return null;
 
-  const activeTournaments = tournaments.filter((item) => item.status === "upcoming" || item.status === "live");
+  const activeTournaments = tournaments.filter(
+    (item) => item.status === "upcoming" || item.status === "scheduled" || item.status === "live",
+  );
   const myTournamentCards = myTournaments.map((tournament, index) => toTournamentCard(tournament, index));
   const upcoming = matches.filter((item) => item.status === "upcoming");
   const live = matches.filter((item) => item.status === "live");

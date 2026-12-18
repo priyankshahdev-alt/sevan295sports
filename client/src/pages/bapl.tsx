@@ -44,7 +44,7 @@ export function BaplPage() {
   const featured = useMemo(
     () =>
       tournaments.find((tournament) => tournament.status === "live") ??
-      tournaments.find((tournament) => tournament.status === "upcoming") ??
+      tournaments.find((tournament) => tournament.status === "upcoming" || tournament.status === "scheduled") ??
       tournaments[0] ??
       null,
     [tournaments],

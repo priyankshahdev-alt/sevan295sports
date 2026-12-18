@@ -38,8 +38,8 @@ app.use("*", async (c, next) => {
   // Admin-managed data must never be served from a browser/CDN cache: a
   // deleted tournament has to disappear on the very next request. Player
   // photos are immutable binary responses and may be cached separately.
-  const isPlayerPhoto = /^\/api\/players\/[^/]+\/photo$/.test(c.req.path);
-  if (!isPlayerPhoto) {
+  const isImmutableImage = /^\/api\/(players\/[^/]+\/photo|media\/[^/]+\/image|news\/[^/]+\/image)$/.test(c.req.path);
+  if (!isImmutableImage) {
     c.header("Cache-Control", "no-store, max-age=0");
     c.header("Pragma", "no-cache");
   }

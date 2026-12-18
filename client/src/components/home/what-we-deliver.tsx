@@ -6,7 +6,7 @@ import { Link } from "react-router-dom";
 import { SectionHeading } from "@/components/home/section-heading";
 import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
-import { services } from "@/lib/site-data";
+import { businessEventServices, services } from "@/lib/site-data";
 import { EDITORIAL_PHOTOS } from "@/lib/tournament-images";
 import { cn } from "@/lib/utils";
 import { EASE_EDITORIAL, Reveal } from "@/motion";
@@ -30,11 +30,38 @@ const divisionPhotos: Record<string, { src: string; alt: string }> = {
   },
 };
 
+const eventDivisionSlugs = [
+  "corporate-sports-events",
+  "international-cricket-tour",
+  "domestic-cricket-tour",
+];
+
 export function WhatWeDeliver() {
   const [activeIndex, setActiveIndex] = useState(0);
-  const eventServices = services.filter((service) => service.slug !== "donate-your-gear");
+  const coreDivisions = eventDivisionSlugs
+    .map((slug) => services.find((service) => service.slug === slug))
+    .filter((service): service is NonNullable<typeof service> => Boolean(service))
+    .map((service) => ({
+      slug: service.slug,
+      title: service.title,
+      tagline: service.tagline,
+      description: service.description,
+      highlights: service.highlights,
+      to: `/services/${service.slug}`,
+      photo: divisionPhotos[service.slug],
+    }));
+  const businessEventDivisions = businessEventServices.map((service) => ({
+    slug: service.slug,
+    title: service.title,
+    tagline: service.tagline,
+    description: service.description,
+    highlights: service.highlights,
+    to: `/services/business-events#${service.slug}`,
+    photo: { src: service.image, alt: service.imageAlt },
+  }));
+  const eventServices = [...coreDivisions, ...businessEventDivisions];
   const activeService = eventServices[activeIndex] ?? eventServices[0];
-  const activePhoto = divisionPhotos[activeService.slug] ?? {
+  const activePhoto = activeService.photo ?? {
     src: EDITORIAL_PHOTOS.heroStadium,
     alt: activeService.title,
   };
@@ -156,7 +183,7 @@ export function WhatWeDeliver() {
 
                   <div className="mt-6 flex flex-wrap items-center gap-3">
                     <Link
-                      to={`/services/${activeService.slug}`}
+                      to={activeService.to}
                       className={buttonStyles({ variant: "accent", size: "md" })}
                     >
                       View Program

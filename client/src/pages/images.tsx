@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowRight, Camera, Download, ImagePlus, Loader2, X } from "lucide-react";
+import { ArrowRight, Camera, Download, Loader2, X } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import { PageHero } from "@/components/layout/page-hero";
@@ -9,8 +9,21 @@ import { Container } from "@/components/ui/container";
 import { CtaStrip } from "@/components/ui/cta-strip";
 import { SectionHeading } from "@/components/ui/section-heading";
 import { api, type MediaImage } from "@/lib/api";
+import { galleryImageTitle } from "@/lib/format";
 import { editorialCricketImage } from "@/lib/tournament-images";
 import { EASE_EDITORIAL, StaggerGroup, StaggerItem } from "@/motion";
+
+function imageDisplayTitle(image: MediaImage): string {
+  const category = image.category.toLowerCase();
+  const fallback = category.includes("tournament")
+    ? "Tournament Highlights"
+    : category.includes("event")
+      ? "Event Highlights"
+      : category.includes("team")
+        ? "Team Moments"
+        : "ACTICOS Moment";
+  return galleryImageTitle(image.name, fallback);
+}
 
 async function downloadImage(url: string, name: string) {
   try {
@@ -125,39 +138,40 @@ export function ImagesPage() {
             </div>
           ) : (
             <StaggerGroup className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {images.map((image) => (
-                <StaggerItem key={image.id}>
-                  <div className="group relative">
-                    <button
-                      type="button"
-                      onClick={() => setSelected(image)}
-                      className="block w-full overflow-hidden rounded-2xl border border-line bg-white text-left transition-all duration-300 hover:-translate-y-1 hover:border-ink/40 hover:shadow-[0_22px_45px_-30px_rgba(10,10,10,0.32)]"
-                    >
-                      <div className="relative aspect-[4/3] w-full overflow-hidden bg-ink">
-                        <img
-                          src={image.url}
-                          alt={image.name}
-                          loading="lazy"
-                          className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
-                        />
-                      </div>
-                      <div className="flex items-center justify-between gap-3 px-5 py-4">
-                        <p className="truncate text-sm font-semibold text-ink">{image.name}</p>
-                        <ImagePlus className="h-4 w-4 shrink-0 text-ink-soft transition group-hover:text-ink" />
-                      </div>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => void downloadImage(image.url, image.name)}
-                      aria-label={`Download ${image.name}`}
-                      className="absolute right-3 top-3 z-10 inline-flex h-9 items-center gap-1.5 rounded-full bg-ink/80 px-3 text-[11px] font-semibold text-white backdrop-blur transition hover:bg-ink"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      Download
-                    </button>
-                  </div>
-                </StaggerItem>
-              ))}
+              {images.map((image, index) => {
+                const title = imageDisplayTitle(image);
+                return (
+                  <StaggerItem key={image.id}>
+                    <div className="group relative">
+                      <button
+                        type="button"
+                        onClick={() => setSelected(image)}
+                        aria-label={`Open ${title}`}
+                        className="block w-full overflow-hidden rounded-2xl border border-line bg-ink text-left transition-all duration-300 hover:-translate-y-1 hover:border-ink/40 hover:shadow-[0_22px_45px_-30px_rgba(10,10,10,0.32)]"
+                      >
+                        <div className="relative aspect-[4/3] w-full overflow-hidden bg-ink">
+                          <img
+                            src={image.url}
+                            alt={title}
+                            loading={index < 3 ? "eager" : "lazy"}
+                            decoding="async"
+                            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+                          />
+                        </div>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => void downloadImage(image.url, title)}
+                        aria-label={`Download ${title}`}
+                        className="absolute right-3 top-3 z-10 inline-flex h-9 items-center gap-1.5 rounded-full bg-ink/80 px-3 text-[11px] font-semibold text-white backdrop-blur transition hover:bg-ink"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                        Download
+                      </button>
+                    </div>
+                  </StaggerItem>
+                );
+              })}
             </StaggerGroup>
           )}
         </Container>
@@ -168,7 +182,7 @@ export function ImagesPage() {
           <motion.div
             role="dialog"
             aria-modal="true"
-            aria-label={selected.name}
+            aria-label={imageDisplayTitle(selected)}
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
@@ -184,26 +198,29 @@ export function ImagesPage() {
               onClick={(event) => event.stopPropagation()}
               className="relative w-full max-w-4xl overflow-hidden rounded-2xl border border-white/15 bg-ink"
             >
-              <button
-                type="button"
-                onClick={() => setSelected(null)}
-                aria-label="Close image"
-                className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center rounded-full bg-ink/70 text-white backdrop-blur transition hover:bg-ink"
-              >
-                <X className="h-4 w-4" />
-              </button>
-              <img src={selected.url} alt={selected.name} className="max-h-[78vh] w-full object-contain" />
-              <div className="flex items-center justify-between gap-3 border-t border-white/10 px-5 py-4">
-                <p className="min-w-0 truncate text-sm font-semibold text-white">{selected.name}</p>
+              <div className="absolute right-3 top-3 z-10 flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={() => void downloadImage(selected.url, selected.name)}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-xs font-bold text-ink transition hover:bg-accent-dark"
+                  onClick={() => void downloadImage(selected.url, imageDisplayTitle(selected))}
+                  className="inline-flex h-10 items-center gap-1.5 rounded-full bg-accent px-4 text-xs font-bold text-ink backdrop-blur transition hover:bg-accent-dark"
                 >
                   <Download className="h-3.5 w-3.5" />
                   Download
                 </button>
+                <button
+                  type="button"
+                  onClick={() => setSelected(null)}
+                  aria-label="Close image"
+                  className="grid h-10 w-10 place-items-center rounded-full bg-ink/70 text-white backdrop-blur transition hover:bg-ink"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
+              <img
+                src={selected.url}
+                alt={imageDisplayTitle(selected)}
+                className="max-h-[82vh] w-full object-contain"
+              />
             </motion.div>
           </motion.div>
         ) : null}

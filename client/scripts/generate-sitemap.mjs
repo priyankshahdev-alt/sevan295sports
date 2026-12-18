@@ -25,6 +25,7 @@ const staticRoutes = [
   "/services/corporate-sports-events",
   "/services/community-sports-events",
   "/services/cricket-tours",
+  "/services/business-events",
   "/services/international-cricket-tour",
   "/services/domestic-cricket-tour",
   "/services/donate-your-gear",

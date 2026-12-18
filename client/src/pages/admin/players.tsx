@@ -27,9 +27,10 @@ const playingStyles = [
 ];
 
 const bloodGroups = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
-const sleeveTypes = ["Full Sleeve", "Half Sleeve", "Sleeveless"];
+const sleeveTypes = ["Full Sleeve", "Half Sleeve"];
 const tshirtSizes = ["S (36)", "M (40)", "L (44)", "XL (48)", "XXL (52)"];
 const trackPantSizes = ["S (30)", "M (32)", "L (34)", "XL (36)", "XXL (38)"];
+const OTHER_SIZE = "Other";
 
 const styleLabel = (role: string) => playingStyles.find((style) => style.value === role)?.label ?? role;
 
@@ -37,6 +38,7 @@ type PlayerForm = {
   name: string;
   email: string;
   phone: string;
+  alternativeNumber: string;
   dateOfBirth: string;
   bloodGroup: string;
   instagram: string;
@@ -57,6 +59,7 @@ const emptyForm: PlayerForm = {
   name: "",
   email: "",
   phone: "",
+  alternativeNumber: "",
   dateOfBirth: "",
   bloodGroup: "",
   instagram: "",
@@ -98,6 +101,8 @@ export function AdminPlayersPage() {
   const [inspecting, setInspecting] = useState<Player | null>(null);
   const [editing, setEditing] = useState<Player | null>(null);
   const [form, setForm] = useState<PlayerForm>(emptyForm);
+  const [tshirtOther, setTshirtOther] = useState(false);
+  const [trackOther, setTrackOther] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -143,6 +148,8 @@ export function AdminPlayersPage() {
   const openCreate = () => {
     setEditing(null);
     setForm(emptyForm);
+    setTshirtOther(false);
+    setTrackOther(false);
     setFormError(null);
     setModalOpen(true);
   };
@@ -164,6 +171,7 @@ export function AdminPlayersPage() {
       name: player.name,
       email: player.email ?? "",
       phone: player.phone ?? "",
+      alternativeNumber: player.alternativeNumber ?? "",
       dateOfBirth: player.dateOfBirth ?? "",
       bloodGroup: player.bloodGroup ?? "",
       instagram: player.instagram ?? "",
@@ -179,6 +187,8 @@ export function AdminPlayersPage() {
       mcaRegistered: player.mcaRegistered ?? false,
       photoUrl,
     });
+    setTshirtOther(Boolean(player.tshirtSize && !tshirtSizes.includes(player.tshirtSize)));
+    setTrackOther(Boolean(player.trackPantSize && !trackPantSizes.includes(player.trackPantSize)));
     setFormError(null);
     setModalOpen(true);
   };
@@ -217,14 +227,15 @@ export function AdminPlayersPage() {
       teamId: form.teamId,
       email: clean(form.email),
       phone: clean(form.phone),
+      alternativeNumber: clean(form.alternativeNumber),
       dateOfBirth: clean(form.dateOfBirth),
       bloodGroup: clean(form.bloodGroup),
       instagram: clean(form.instagram),
       jerseyNumber: clean(form.jerseyNumber),
       jerseyName: clean(form.jerseyName),
       sleeveType: clean(form.sleeveType),
-      tshirtSize: clean(form.tshirtSize),
-      trackPantSize: clean(form.trackPantSize),
+      tshirtSize: clean(tshirtOther ? form.tshirtSize : tshirtSizes.includes(form.tshirtSize) ? form.tshirtSize : ""),
+      trackPantSize: clean(trackOther ? form.trackPantSize : trackPantSizes.includes(form.trackPantSize) ? form.trackPantSize : ""),
       emergencyContactName: clean(form.emergencyContactName),
       emergencyContactNumber: clean(form.emergencyContactNumber),
       mcaRegistered: form.mcaRegistered,
@@ -263,6 +274,7 @@ export function AdminPlayersPage() {
         "Full Name",
         "Email",
         "Mobile",
+        "Alternative Number",
         "Date of Birth",
         "Blood Group",
         "Instagram",
@@ -282,6 +294,7 @@ export function AdminPlayersPage() {
         player.name,
         player.email ?? "",
         player.phone ?? "",
+        player.alternativeNumber ?? "",
         player.dateOfBirth ?? "",
         player.bloodGroup ?? "",
         player.instagram ?? "",
@@ -561,6 +574,7 @@ export function AdminPlayersPage() {
             <dl className="grid gap-x-8 gap-y-4 sm:grid-cols-2">
               {[
                 ["Mobile", inspecting.phone ?? "—"],
+                ["Alternative number", inspecting.alternativeNumber ?? "—"],
                 ["Tournament", inspecting.tournamentName ?? "—"],
                 ["Team", inspecting.teamName ?? "—"],
                 ["Date of birth", inspecting.dateOfBirth ? formatDate(inspecting.dateOfBirth) : "—"],
@@ -634,6 +648,10 @@ export function AdminPlayersPage() {
               <input id="pl-phone" type="tel" value={form.phone} onChange={(event) => update("phone", event.target.value)} placeholder="+91 98765 43210" className={adminFieldClass} />
             </div>
             <div>
+              <label htmlFor="pl-alternative" className={adminLabelClass}>Alternative number</label>
+              <input id="pl-alternative" type="tel" maxLength={40} value={form.alternativeNumber} onChange={(event) => update("alternativeNumber", event.target.value)} placeholder="+91 98765 43210" className={adminFieldClass} />
+            </div>
+            <div>
               <label htmlFor="pl-dob" className={adminLabelClass}>Date of birth</label>
               <AdminDateInput id="pl-dob" value={form.dateOfBirth} onChange={(value) => update("dateOfBirth", value)} ariaLabel="Date of birth" placeholder="Select date of birth" />
             </div>
@@ -678,23 +696,69 @@ export function AdminPlayersPage() {
             </div>
             <div>
               <label htmlFor="pl-tshirt" className={adminLabelClass}>T-shirt size</label>
-              <select id="pl-tshirt" value={form.tshirtSize} onChange={(event) => update("tshirtSize", event.target.value)} className={adminFieldClass}>
+              <select
+                id="pl-tshirt"
+                value={tshirtOther ? OTHER_SIZE : tshirtSizes.includes(form.tshirtSize) ? form.tshirtSize : ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === OTHER_SIZE) {
+                    setTshirtOther(true);
+                    update("tshirtSize", "");
+                  } else {
+                    setTshirtOther(false);
+                    update("tshirtSize", value);
+                  }
+                }}
+                className={adminFieldClass}
+              >
                 <option value="">Select t-shirt size</option>
                 {tshirtSizes.map((size) => <option key={size} value={size}>{size}</option>)}
-                {form.tshirtSize && !tshirtSizes.includes(form.tshirtSize) ? (
-                  <option value={form.tshirtSize}>{form.tshirtSize}</option>
-                ) : null}
+                <option value={OTHER_SIZE}>Other (enter size manually)</option>
               </select>
+              {tshirtOther ? (
+                <input
+                  id="pl-tshirt-other"
+                  aria-label="Enter t-shirt size manually"
+                  maxLength={20}
+                  value={form.tshirtSize}
+                  onChange={(event) => update("tshirtSize", event.target.value)}
+                  placeholder="Enter t-shirt size"
+                  className={`${adminFieldClass} mt-2`}
+                />
+              ) : null}
             </div>
             <div>
               <label htmlFor="pl-track" className={adminLabelClass}>Track pant size</label>
-              <select id="pl-track" value={form.trackPantSize} onChange={(event) => update("trackPantSize", event.target.value)} className={adminFieldClass}>
+              <select
+                id="pl-track"
+                value={trackOther ? OTHER_SIZE : trackPantSizes.includes(form.trackPantSize) ? form.trackPantSize : ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  if (value === OTHER_SIZE) {
+                    setTrackOther(true);
+                    update("trackPantSize", "");
+                  } else {
+                    setTrackOther(false);
+                    update("trackPantSize", value);
+                  }
+                }}
+                className={adminFieldClass}
+              >
                 <option value="">Select track pant size</option>
                 {trackPantSizes.map((size) => <option key={size} value={size}>{size}</option>)}
-                {form.trackPantSize && !trackPantSizes.includes(form.trackPantSize) ? (
-                  <option value={form.trackPantSize}>{form.trackPantSize}</option>
-                ) : null}
+                <option value={OTHER_SIZE}>Other (enter size manually)</option>
               </select>
+              {trackOther ? (
+                <input
+                  id="pl-track-other"
+                  aria-label="Enter track pant size manually"
+                  maxLength={20}
+                  value={form.trackPantSize}
+                  onChange={(event) => update("trackPantSize", event.target.value)}
+                  placeholder="Enter track pant size"
+                  className={`${adminFieldClass} mt-2`}
+                />
+              ) : null}
             </div>
             <div>
               <label htmlFor="pl-emergency-name" className={adminLabelClass}>Emergency contact name</label>

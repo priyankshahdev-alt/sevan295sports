@@ -2,6 +2,7 @@ import {
   ArrowRight,
   ArrowUpRight,
   Award,
+  Briefcase,
   Building2,
   CheckCircle2,
   ClipboardList,
@@ -32,6 +33,7 @@ const serviceMeta: Record<string, { icon: LucideIcon; tone: Tone }> = {
   "international-cricket-tour": { icon: Plane, tone: "sky" },
   "domestic-cricket-tour": { icon: MapPin, tone: "amber" },
   "donate-your-gear": { icon: HeartHandshake, tone: "emerald" },
+  "business-events": { icon: Briefcase, tone: "flame" },
 };
 
 const processStepIcons: LucideIcon[] = [Compass, ClipboardList, PlayCircle, Award];
