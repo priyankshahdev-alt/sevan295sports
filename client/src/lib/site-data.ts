@@ -660,8 +660,8 @@ export const leadership = [
     bio: "Creates visual assets, branding and creative concepts for ACTICOS tournaments, events and media campaigns. Works across social creatives, event branding and match-day designs to keep every tournament looking consistent, fresh and professional.",
   },
   {
-    name: "Dr Nidhi Shah",
-    role: "Healthcare & Wellness",
+    name: "Dr. Nidhi Shah",
+    role: "Head-Sports Science & Athlete Wellness",
     initials: "DN",
     image: "/images/Team%20Members/dr%20nidhi.png",
     bio: "Advises on player wellness, safety and care standards across ACTICOS tournaments and community programmes. Works with the operations team to promote healthy participation, injury awareness and a supportive environment for players of all ages.",

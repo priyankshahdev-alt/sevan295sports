@@ -36,6 +36,7 @@ const fieldClass =
 
 export function ContactPage() {
   const [submitted, setSubmitted] = useState(false);
+  const [confirmationEmailSent, setConfirmationEmailSent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,7 +49,7 @@ export function ContactPage() {
     setSubmitted(false);
 
     try {
-      await api.submitContact({
+      const result = await api.submitContact({
         name: String(data.get("name") ?? "").trim(),
         email: String(data.get("email") ?? "").trim(),
         phone: String(data.get("phone") ?? "").trim() || undefined,
@@ -56,6 +57,7 @@ export function ContactPage() {
         message: String(data.get("message") ?? "").trim(),
       });
       form.reset();
+      setConfirmationEmailSent(Boolean(result.emailSent));
       setSubmitted(true);
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not send your message. Please try again.");
@@ -132,7 +134,9 @@ export function ContactPage() {
                 <div>
                   <p className="font-semibold">Message sent successfully.</p>
                   <p className="mt-0.5 text-ink-soft">
-                    We&apos;ve sent a confirmation email to your inbox and our team will get back to you within one business day.
+                    {confirmationEmailSent
+                      ? "We've sent a confirmation email to your inbox and our team will get back to you within one business day."
+                      : "Our team has received your message and will get back to you within one business day."}
                   </p>
                 </div>
               </div>

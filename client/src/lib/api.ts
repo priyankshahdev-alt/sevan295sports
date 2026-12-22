@@ -600,6 +600,14 @@ export type ContactInput = {
   message: string;
 };
 
+export type ContactSubmitResult = {
+  id: string;
+  status: string;
+  createdAt: string;
+  emailSent?: boolean;
+  notifySent?: boolean;
+};
+
 export type FeeInput = {
   tournamentId: string;
   teamId?: string;
@@ -1018,7 +1026,7 @@ export const api = {
     request<ContactInquiry>(`/api/contact/${id}`, { method: "PATCH", body: { status }, token }),
 
   submitContact: (input: ContactInput) =>
-    request<ContactInquiry>("/api/contact", { method: "POST", body: input }),
+    request<ContactSubmitResult>("/api/contact", { method: "POST", body: input }),
 
   adminStats: (token: string) => request<AdminStats>("/api/admin/stats", { token }),
 

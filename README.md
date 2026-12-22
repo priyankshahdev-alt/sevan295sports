@@ -160,7 +160,7 @@ The API is ready to run as a Vercel Serverless Function on the Node.js runtime.
 3. Add the following Environment Variables for Production and Preview:
    - `DATABASE_URL` — the Neon **pooled** (`-pooler`) connection string. The function uses a small per-instance pool (3 connections by default, override with `DB_POOL_MAX`).
    - `JWT_SECRET` — a random string of at least 32 characters. The function refuses to start in production without it.
-   - `RESEND_API_KEY` / `BREVO_API_KEY` / `EMAIL_WEBHOOK_URL`, `MAIL_FROM`, `CONTACT_NOTIFY_EMAIL` — for outgoing email.
+   - Email delivery: set any ONE provider — `GMAIL_USER` + `GMAIL_APP_PASSWORD` (Gmail App Password), or `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`, or `RESEND_API_KEY` / `BREVO_API_KEY` / `EMAIL_WEBHOOK_URL`. Also set `MAIL_FROM` and `CONTACT_NOTIFY_EMAIL` (`acticossportsandevents@gmail.com` is used by default). If no provider is configured in production, contact-form leads fall back to FormSubmit's keyless relay and the first submission requires one-time email confirmation.
 4. Apply the schema before the first deploy (from your machine, using the direct URL):
 
    ```bash

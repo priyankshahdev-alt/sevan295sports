@@ -1,9 +1,16 @@
 import nodemailer, { type Transport } from "nodemailer";
 
 export type MailerEnv = {
+  ENVIRONMENT?: string;
   RESEND_API_KEY?: string;
   BREVO_API_KEY?: string;
   EMAIL_WEBHOOK_URL?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  GMAIL_USER?: string;
+  GMAIL_APP_PASSWORD?: string;
   MAIL_FROM?: string;
   CONTACT_NOTIFY_EMAIL?: string;
 };
@@ -18,10 +25,91 @@ export type SendMailOptions = {
 
 export type SendMailResult = {
   sent: boolean;
-  provider: "resend" | "brevo" | "webhook" | "json-preview";
+  provider: "resend" | "brevo" | "webhook" | "smtp" | "formsubmit" | "json-preview";
   messageId?: string;
   error?: string;
 };
+
+export type ContactEmailResult = SendMailResult & {
+  notifySent: boolean;
+  notifyProvider?: SendMailResult["provider"];
+};
+
+export const DEFAULT_CONTACT_NOTIFY_EMAIL = "acticossportsandevents@gmail.com";
+
+type SmtpConfig = {
+  host: string;
+  port: number;
+  secure: boolean;
+  auth?: { user: string; pass: string };
+};
+
+function resolveSmtpConfig(env: MailerEnv): SmtpConfig | null {
+  const gmailUser = env.GMAIL_USER?.trim();
+  const gmailPass = env.GMAIL_APP_PASSWORD?.trim();
+  const host = env.SMTP_HOST?.trim() || (gmailUser && gmailPass ? "smtp.gmail.com" : "");
+  const user = gmailUser || env.SMTP_USER?.trim();
+  const pass = gmailPass || env.SMTP_PASS?.trim();
+
+  if (!host || !pass) return null;
+  const port = Number(env.SMTP_PORT ?? (host.includes("gmail") ? 465 : 587));
+
+  return {
+    host,
+    port: Number.isFinite(port) ? port : 587,
+    secure: (Number.isFinite(port) ? port : 587) === 465,
+    auth: user ? { user, pass } : undefined,
+  };
+}
+
+async function sendViaFormSubmit(
+  recipient: string,
+  inquiry: {
+    name: string;
+    email: string;
+    phone?: string | null;
+    subject?: string | null;
+    message: string;
+  },
+): Promise<SendMailResult> {
+  try {
+    const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(recipient)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify({
+        _subject: `[Contact Inquiry] ${inquiry.subject || "New message"} — ${inquiry.name}`,
+        _replyto: inquiry.email,
+        _template: "table",
+        _captcha: "false",
+        name: inquiry.name,
+        email: inquiry.email,
+        phone: inquiry.phone || "N/A",
+        subject: inquiry.subject || "General Inquiry",
+        message: inquiry.message,
+      }),
+    });
+    const body = (await response.json().catch(() => ({}))) as { success?: boolean | string; message?: string };
+    if (!response.ok || body.success === false || body.success === "false") {
+      return {
+        sent: false,
+        provider: "formsubmit",
+        error: body.message ?? `FormSubmit HTTP ${response.status}`,
+      };
+    }
+    return {
+      sent: true,
+      provider: "formsubmit",
+      messageId: `<${crypto.randomUUID()}@formsubmit>`,
+    };
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    console.error("[mailer] Failed via formsubmit:", message);
+    return { sent: false, provider: "formsubmit", error: message };
+  }
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -173,10 +261,31 @@ function createCloudflareHttpTransport(env: MailerEnv, from: string): {
 }
 
 export async function sendMail(env: MailerEnv, options: SendMailOptions): Promise<SendMailResult> {
-  const from = env.MAIL_FROM?.trim() || "ACTICOS Sports and Events <hello@acticossportsandevents.com>";
-  const { provider, transport } = createCloudflareHttpTransport(env, from);
-  const transporter = nodemailer.createTransport(transport);
+  const smtp = resolveSmtpConfig(env);
+  const smtpUser = smtp?.auth?.user;
+  const configuredFrom = env.MAIL_FROM?.trim();
+  // Gmail SMTP rejects a From address that is not the authenticated mailbox.
+  const from =
+    configuredFrom && (!smtpUser || configuredFrom.toLowerCase().includes(smtpUser.toLowerCase()))
+      ? configuredFrom
+      : smtpUser
+        ? `ACTICOS Sports and Events <${smtpUser}>`
+        : configuredFrom || "ACTICOS Sports and Events <hello@acticossportsandevents.com>";
 
+  if (smtp) {
+    return deliver(nodemailer.createTransport(smtp), "smtp", from, options);
+  }
+
+  const { provider, transport } = createCloudflareHttpTransport(env, from);
+  return deliver(nodemailer.createTransport(transport), provider, from, options);
+}
+
+async function deliver(
+  transporter: ReturnType<typeof nodemailer.createTransport>,
+  provider: SendMailResult["provider"],
+  from: string,
+  options: SendMailOptions,
+): Promise<SendMailResult> {
   try {
     const info = await transporter.sendMail({
       from,
@@ -189,7 +298,7 @@ export async function sendMail(env: MailerEnv, options: SendMailOptions): Promis
 
     if (provider === "json-preview") {
       console.info(
-        `[mailer] Preview email prepared (set RESEND_API_KEY, BREVO_API_KEY, or EMAIL_WEBHOOK_URL for live delivery) -> to=${options.to} subject="${options.subject}"`,
+        `[mailer] Preview email prepared (set RESEND_API_KEY, BREVO_API_KEY, EMAIL_WEBHOOK_URL, SMTP_HOST, or GMAIL_USER/GMAIL_APP_PASSWORD for live delivery) -> to=${options.to} subject="${options.subject}"`,
       );
     }
 
@@ -215,10 +324,11 @@ export async function sendContactConfirmationEmail(
     subject?: string | null;
     message: string;
   },
-): Promise<SendMailResult> {
+): Promise<ContactEmailResult> {
   const safeName = escapeHtml(inquiry.name);
   const safeSubject = escapeHtml(inquiry.subject || "General Inquiry");
   const safeMessage = escapeHtml(inquiry.message).replaceAll("\n", "<br />");
+  const notifyEmail = env.CONTACT_NOTIFY_EMAIL?.trim() || DEFAULT_CONTACT_NOTIFY_EMAIL;
 
   const userMail = await sendMail(env, {
     to: inquiry.email,
@@ -258,20 +368,32 @@ export async function sendContactConfirmationEmail(
         </div>
       </div>
     `,
-    replyTo: env.CONTACT_NOTIFY_EMAIL || undefined,
+    replyTo: notifyEmail || undefined,
   });
 
-  if (env.CONTACT_NOTIFY_EMAIL) {
-    await sendMail(env, {
-      to: env.CONTACT_NOTIFY_EMAIL,
+  let notifyResult: SendMailResult = { sent: false, provider: "json-preview" };
+  if (notifyEmail) {
+    notifyResult = await sendMail(env, {
+      to: notifyEmail,
       subject: `[Contact Inquiry] ${inquiry.subject || "New message"} — ${inquiry.name}`,
       text: `From: ${inquiry.name} <${inquiry.email}>\nPhone: ${inquiry.phone || "N/A"}\nSubject: ${inquiry.subject || "N/A"}\n\n${inquiry.message}`,
       html: `<p><strong>From:</strong> ${safeName} (${escapeHtml(inquiry.email)})</p><p><strong>Phone:</strong> ${escapeHtml(inquiry.phone || "N/A")}</p><p><strong>Subject:</strong> ${safeSubject}</p><p>${safeMessage}</p>`,
       replyTo: inquiry.email,
     });
+
+    // If the configured provider could not deliver in production, still send
+    // the lead to the ACTICOS Gmail inbox through FormSubmit's keyless relay.
+    if (!notifyResult.sent && env.ENVIRONMENT === "production") {
+      const fallback = await sendViaFormSubmit(notifyEmail, inquiry);
+      if (fallback.sent || !notifyResult.error) notifyResult = fallback;
+    }
   }
 
-  return userMail;
+  return {
+    ...userMail,
+    notifySent: notifyResult.sent,
+    notifyProvider: notifyResult.provider,
+  };
 }
 
 export async function sendPasswordResetEmail(

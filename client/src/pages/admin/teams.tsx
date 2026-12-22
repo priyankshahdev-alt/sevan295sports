@@ -328,6 +328,7 @@ export function AdminTeamsPage() {
           "Blood Group",
           "Mobile",
           "Email",
+          "Instagram ID",
           "MCA Registered",
         ],
       ];
@@ -344,10 +345,11 @@ export function AdminTeamsPage() {
         player.bloodGroup ?? "",
         player.phone ?? "",
         player.email ?? "",
+        player.instagram ?? "",
         player.mcaRegistered ? "Yes" : "No",
       ]);
       const sheet = XLSX.utils.aoa_to_sheet([...header, ...rows]);
-      sheet["!cols"] = [28, 14, 10, 10, 15, 14, 16, 12, 14, 12, 15, 32, 15].map((width) => ({ wch: width }));
+      sheet["!cols"] = [28, 14, 10, 10, 15, 14, 16, 12, 14, 12, 15, 32, 22, 15].map((width) => ({ wch: width }));
       const workbook = XLSX.utils.book_new();
       XLSX.utils.book_append_sheet(workbook, sheet, "Squad");
       const fileName = `${squadTeam.name.replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "team"}-squad-${generatedAt

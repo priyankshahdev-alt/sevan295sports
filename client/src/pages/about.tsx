@@ -234,8 +234,8 @@ export function AboutPage() {
               <span aria-hidden className="absolute inset-x-0 top-0 h-1 bg-accent" />
               <Quote className="h-5 w-5 text-flame-700" aria-hidden />
               <blockquote className="mt-3 font-display text-xl font-bold leading-snug tracking-[-0.02em] text-ink">
-                “True sporting excellence is built long before the first ball is bowled — in the standards we keep and
-                the experiences we create.”
+                “Every player deserves a professional experience. Bringing world-class standards and player-first
+                thinking to every game you love.”
               </blockquote>
               <figcaption className="mt-4 flex items-center gap-2.5 text-xs font-semibold text-ink-soft">
                 <span aria-hidden className="h-px w-5 bg-ink" />

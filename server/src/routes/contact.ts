@@ -50,6 +50,7 @@ contactRoutes.post("/", contactRateLimit, zValidator("json", contactCreateSchema
         status: created.status,
         createdAt: created.createdAt,
         emailSent: emailResult.sent,
+        notifySent: emailResult.notifySent,
       },
     },
     201,

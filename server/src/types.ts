@@ -12,6 +12,12 @@ export type Bindings = {
   RESEND_API_KEY?: string;
   BREVO_API_KEY?: string;
   EMAIL_WEBHOOK_URL?: string;
+  SMTP_HOST?: string;
+  SMTP_PORT?: string;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  GMAIL_USER?: string;
+  GMAIL_APP_PASSWORD?: string;
   MAIL_FROM?: string;
   CONTACT_NOTIFY_EMAIL?: string;
   NEON_REALTIME_URL?: string;

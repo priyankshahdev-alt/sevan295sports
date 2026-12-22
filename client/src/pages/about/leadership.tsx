@@ -19,7 +19,7 @@ type TeamPerson = {
 const LEADERSHIP_SECTIONS = [
   {
     title: "Leadership & Management",
-    members: ["Ankit Shah", "Dr Nidhi Shah"],
+    members: ["Ankit Shah", "Dr. Nidhi Shah"],
   },
   {
     title: "Sports Management & Operations",
