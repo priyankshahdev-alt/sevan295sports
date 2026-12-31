@@ -1,4 +1,5 @@
 import { CheckCircle2, ShieldCheck } from "lucide-react";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 
@@ -24,7 +25,7 @@ export function AuthShell({
         <div className="grid overflow-hidden rounded-2xl border border-line bg-white lg:grid-cols-2">
           <div className="relative hidden flex-col overflow-hidden bg-ink p-10 text-white lg:flex">
             <img
-              src="/images/auth/auth-bg.jpg"
+              src={cloudinaryAssetUrl("/images/auth/auth-bg.jpg")}
               alt=""
               aria-hidden
               className="pointer-events-none absolute inset-0 h-full w-full object-cover object-center"

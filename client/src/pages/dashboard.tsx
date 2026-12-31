@@ -31,6 +31,7 @@ import {
   type Player,
   type Team as ApiTeam,
   type Tournament as ApiTournament,
+  isOpenTournamentStatus,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDateTime, profileCompletion, roleLabel } from "@/lib/format";
@@ -108,9 +109,7 @@ export function DashboardPage() {
 
   if (!user) return null;
 
-  const activeTournaments = tournaments.filter(
-    (item) => item.status === "upcoming" || item.status === "scheduled" || item.status === "live",
-  );
+  const activeTournaments = tournaments.filter((item) => isOpenTournamentStatus(item.status));
   const myTournamentCards = myTournaments.map((tournament, index) => toTournamentCard(tournament, index));
   const upcoming = matches.filter((item) => item.status === "upcoming");
   const live = matches.filter((item) => item.status === "live");

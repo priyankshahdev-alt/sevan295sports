@@ -1,22 +1,25 @@
 import { serverConfig } from "../config.js";
-import { createDb, createPool } from "./client.js";
-import { seedDatabase } from "./seed.js";
+import { getRtdb } from "../lib/firebase.js";
 
 const command = process.argv[2] ?? "seed";
-const pool = createPool(serverConfig.databaseUrlUnpooled);
 
 try {
   if (command === "seed") {
-    const seeded = await seedDatabase(pool, true);
-    console.log(seeded ? "Database seeded." : "Seed skipped.");
+    const { seedFirebase } = await import("./seed-rtdb.js");
+    // Never force-overwrite existing rows: admin edits and passwords stay intact.
+    const seeded = await seedFirebase(false);
+    console.log(seeded ? "Firebase seeded." : "Seed skipped.");
   } else if (command === "check") {
-    const db = createDb(pool);
-    const result = await db.execute("select current_database() as database, now() as time");
-    console.log(result.rows[0]);
+    const db = getRtdb();
+    if (!db) throw new Error("Firebase is not configured.");
+    const snap = await db.ref("tables/users").limitToFirst(1).get();
+    console.log({ database: serverConfig.firebaseDatabaseUrl, reachable: true, hasUsers: snap.exists() });
   } else {
     console.error(`Unknown command "${command}". Use "seed" or "check".`);
     process.exitCode = 1;
   }
 } finally {
-  await pool.end();
+  const db = getRtdb();
+  if (db) db.goOffline();
+  setTimeout(() => process.exit(process.exitCode ?? 0), 50);
 }

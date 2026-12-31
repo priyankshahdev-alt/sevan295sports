@@ -1,7 +1,4 @@
-import type { Pool } from "pg";
-
 import { serverConfig } from "./config.js";
-import { createPool } from "./db/client.js";
 import type { Bindings } from "./types.js";
 
 const DEV_JWT_SECRET = "seven295-dev-secret-change-me";
@@ -19,10 +16,14 @@ export function assertSecureConfig(): void {
   }
 }
 
-/** Build the Hono binding object from the loaded server configuration. */
-export function createBindings(pool: Pool): Bindings {
+/**
+ * Build the Hono binding object from the loaded server configuration.
+ * `DB` is a small marker object: the RTDB adapter gets its Firebase app from
+ * `src/lib/firebase.ts`.
+ */
+export function createBindings(): Bindings {
   return {
-    DB: pool,
+    DB: RTDB_BINDING,
     JWT_SECRET: serverConfig.jwtSecret,
     ENVIRONMENT: serverConfig.environment,
     RESEND_API_KEY: serverConfig.resendApiKey,
@@ -36,27 +37,21 @@ export function createBindings(pool: Pool): Bindings {
     GMAIL_APP_PASSWORD: serverConfig.gmailAppPassword,
     MAIL_FROM: serverConfig.mailFrom,
     CONTACT_NOTIFY_EMAIL: serverConfig.contactNotifyEmail,
-    NEON_REALTIME_URL: serverConfig.neonRealtimeUrl,
-    NEON_REALTIME_SECRET: serverConfig.neonRealtimeSecret,
-    NEON_REALTIME_DATABASE: serverConfig.neonRealtimeDatabase,
   };
 }
+
+/** Marker passed as `c.env.DB`; createDb ignores it. */
+export const RTDB_BINDING = Symbol("rtdb") as never;
 
 let cachedBindings: Bindings | undefined;
 
 /**
  * Serverless entry point helper. The module stays warm between invocations, so
- * the pool and bindings are created once per function instance instead of on
- * every request.
+ * bindings are created once per function instance.
  */
 export function getServerBindings(): Bindings {
   if (cachedBindings) return cachedBindings;
-
-  if (!serverConfig.databaseUrl) {
-    throw new Error("DATABASE_URL is not set. Add the Neon connection string to the deployment environment.");
-  }
-
   assertSecureConfig();
-  cachedBindings = createBindings(createPool(serverConfig.databaseUrl));
+  cachedBindings = createBindings();
   return cachedBindings;
 }

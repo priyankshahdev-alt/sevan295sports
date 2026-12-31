@@ -1,7 +1,6 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
-  Ban,
   CalendarClock,
   CalendarDays,
   CheckCircle2,
@@ -11,85 +10,68 @@ import {
   MapPin,
   Pencil,
   Play,
-  Plus,
   RefreshCw,
-  Save,
-  Shuffle,
   Sparkles,
-  Trash2,
   Undo2,
   Users,
 } from "lucide-react";
+import { Link } from "react-router-dom";
 
 import {
-  AdminDateInput,
   AdminPageHeader,
   adminCardClass,
   adminFieldClass,
   adminFilterTabClass,
   adminLabelClass,
-  adminTextareaClass,
   adminButtonStyles as buttonStyles,
 } from "@/components/admin/admin-ui";
 import {
   api,
+  type BlackoutDate,
   type GroundBooking,
   type MatchSummary,
-  type ScheduleFixture,
   type ScheduleFixtureInput,
   type SchedulePreviewResult,
   type Team,
   type Tournament,
-  type TournamentInput,
-  type Venue,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
-type Tab = "bookings" | "fixtures" | "generate";
+type Tab = "setup" | "preview";
+type FormatMode = "single" | "double" | "custom";
+type FinalsMode = "none" | "top2" | "top4" | "top8";
 
-type BookingForm = {
-  id: string | null;
-  groundName: string;
-  tournamentId: string;
+type GeneratedFixture = ScheduleFixtureInput & {
+  roundLabel: string;
+  roundOrder: number;
+  stage: "league" | "final";
+};
+
+type ScheduleMatch = SchedulePreviewResult["scheduled"][number];
+
+type TeamScheduleRow = {
+  opponent: string;
+  matchNumber: string;
   date: string;
-  startTime: string;
-  endTime: string;
-  maxMatches: string;
-  type: "available" | "blocked";
-  notes: string;
+  time: string;
+  ground: string;
+  roundLabel: string | null;
 };
 
-const emptyBookingForm: BookingForm = {
-  id: null,
-  groundName: "",
-  tournamentId: "",
-  date: "",
-  startTime: "08:00",
-  endTime: "18:00",
-  maxMatches: "",
-  type: "available",
-  notes: "",
+type EditDraft = {
+  date: string;
+  time: string;
+  location: string;
 };
 
-type RulesForm = {
-  matchDurationMinutes: string;
-  slotGapMinutes: string;
-  minRestDays: string;
-  maxMatchesPerTeam: string;
-  allowRepeatedOpponents: boolean;
+const finalsNeeds: Record<FinalsMode, number> = {
+  none: 0,
+  top2: 2,
+  top4: 4,
+  top8: 8,
 };
-
-function rulesFromTournament(tournament: Tournament | null): RulesForm {
-  return {
-    matchDurationMinutes: String(tournament?.matchDurationMinutes ?? 90),
-    slotGapMinutes: String(tournament?.slotGapMinutes ?? 30),
-    minRestDays: String(tournament?.minRestDays ?? 0),
-    maxMatchesPerTeam: String(tournament?.maxMatchesPerTeam ?? 0),
-    allowRepeatedOpponents: Boolean(tournament?.allowRepeatedOpponents),
-  };
-}
 
 function isoDateKey(value: string | null | undefined): string | null {
   if (!value) return null;
@@ -97,30 +79,193 @@ function isoDateKey(value: string | null | undefined): string | null {
   return match ? match[1] : null;
 }
 
-function fixtureDateLabel(value: string): string {
-  const date = new Date(`${value}T00:00:00`);
-  if (Number.isNaN(date.getTime())) return formatDate(value);
-  return new Intl.DateTimeFormat("en-IN", { weekday: "short", day: "2-digit", month: "short", year: "numeric" }).format(date);
+function isTbdId(id: string | null | undefined): boolean {
+  return Boolean(id && id.startsWith("__tbd_"));
 }
 
-function shuffle<T>(items: T[]): T[] {
-  const copy = items.slice();
-  for (let i = copy.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [copy[i], copy[j]] = [copy[j], copy[i]];
+function addMinutesToTime(time: string, minutes: number): string {
+  const match = time.match(/^(\d{2}):(\d{2})$/);
+  if (!match) return time;
+  const total = Math.min(23 * 60 + 59, Number(match[1]) * 60 + Number(match[2]) + minutes);
+  const hours = Math.floor(total / 60);
+  const mins = total % 60;
+  return `${String(hours).padStart(2, "0")}:${String(mins).padStart(2, "0")}`;
+}
+
+function formatScheduleDateTime(date: string, time?: string | null): string {
+  const safeTime = time && /^\d{2}:\d{2}$/.test(time) ? time : "00:00";
+  const parsed = new Date(`${date}T${safeTime}:00`);
+  if (Number.isNaN(parsed.getTime())) return time ? `${date} ${time}` : date;
+  const datePart = new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  })
+    .format(parsed)
+    .replace(/\s+/g, "-");
+  if (!time) return datePart;
+  const timePart = new Intl.DateTimeFormat("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  })
+    .format(parsed)
+    .toLowerCase()
+    .replace(/\s+/g, "");
+  return `${datePart} ${timePart}`;
+}
+
+function roundRobinRounds(teamIds: string[]): [string, string][][] {
+  const roster = [...teamIds];
+  if (roster.length % 2 === 1) roster.push("__bye__");
+  const count = roster.length;
+  const rounds: [string, string][][] = [];
+  const order = [...roster];
+  for (let round = 0; round < count - 1; round += 1) {
+    const pairs: [string, string][] = [];
+    for (let index = 0; index < count / 2; index += 1) {
+      const a = order[index];
+      const b = order[count - 1 - index];
+      if (a !== "__bye__" && b !== "__bye__") pairs.push([a, b]);
+    }
+    rounds.push(pairs);
+    const fixed = order[0];
+    const rest = order.slice(1);
+    rest.unshift(rest.pop() as string);
+    order.splice(0, order.length, fixed, ...rest);
   }
-  return copy;
+  return rounds;
+}
+
+function buildCustomFixtures(teamIds: string[], target: number): GeneratedFixture[] {
+  const fixtures: GeneratedFixture[] = [];
+  const counts = new Map<string, number>(teamIds.map((id) => [id, 0]));
+  const pairCounts = new Map<string, number>();
+  let roundNo = 0;
+  const maxRounds = target * 2 + teamIds.length * 2 + 20;
+
+  while (roundNo < maxRounds) {
+    const available = teamIds
+      .filter((id) => (counts.get(id) ?? 0) < target)
+      .sort((a, b) => (counts.get(a) ?? 0) - (counts.get(b) ?? 0) || a.localeCompare(b));
+    if (available.length < 2) break;
+
+    const pairs: [string, string][] = [];
+    while (available.length >= 2) {
+      const a = available.shift() as string;
+      let bestIndex = 0;
+      let bestScore = Number.POSITIVE_INFINITY;
+      for (let index = 0; index < available.length; index += 1) {
+        const b = available[index];
+        const repeats = pairCounts.get([a, b].sort().join("|")) ?? 0;
+        const score = repeats * 100 + Math.abs((counts.get(a) ?? 0) - (counts.get(b) ?? 0)) * 10 + index;
+        if (score < bestScore) {
+          bestScore = score;
+          bestIndex = index;
+        }
+      }
+      const b = available.splice(bestIndex, 1)[0];
+      pairs.push([a, b]);
+    }
+    if (pairs.length === 0) break;
+
+    roundNo += 1;
+    pairs.forEach(([a, b], index) => {
+      const swap = (roundNo + index) % 2 === 0;
+      const home = swap ? a : b;
+      const away = swap ? b : a;
+      fixtures.push({
+        homeTeamId: home,
+        awayTeamId: away,
+        roundLabel: `Round ${roundNo}`,
+        roundOrder: roundNo,
+        stage: "league",
+      });
+      counts.set(home, (counts.get(home) ?? 0) + 1);
+      counts.set(away, (counts.get(away) ?? 0) + 1);
+      const key = [home, away].sort().join("|");
+      pairCounts.set(key, (pairCounts.get(key) ?? 0) + 1);
+    });
+  }
+  return fixtures;
+}
+
+function buildLeagueFixtures(
+  teamIds: string[],
+  mode: FormatMode,
+  customMatchesPerTeam: number,
+): GeneratedFixture[] {
+  if (teamIds.length < 2) return [];
+  if (mode === "custom") {
+    return buildCustomFixtures(teamIds, Math.max(1, Math.floor(customMatchesPerTeam) || 1));
+  }
+
+  const fixtures: GeneratedFixture[] = [];
+  const rounds = roundRobinRounds(teamIds);
+  const legs = mode === "double" ? 2 : 1;
+  let roundNo = 0;
+  for (let leg = 0; leg < legs; leg += 1) {
+    rounds.forEach((pairs, roundIndex) => {
+      roundNo += 1;
+      pairs.forEach(([a, b], index) => {
+        const baseSwap = (roundIndex + index) % 2 === 0;
+        const swap = leg === 1 ? !baseSwap : baseSwap;
+        fixtures.push({
+          homeTeamId: swap ? a : b,
+          awayTeamId: swap ? b : a,
+          roundLabel: `Round ${roundNo}`,
+          roundOrder: roundNo,
+          stage: "league",
+        });
+      });
+    });
+  }
+  return fixtures;
+}
+
+function buildFinalFixtures(mode: FinalsMode, leagueRounds: number): GeneratedFixture[] {
+  if (mode === "none") return [];
+
+  const make = (key: string, homeName: string, awayName: string, roundLabel: string, offset: number): GeneratedFixture => ({
+    homeTeamId: `__tbd_${key}_home`,
+    awayTeamId: `__tbd_${key}_away`,
+    homeTeamName: homeName,
+    awayTeamName: awayName,
+    roundLabel,
+    roundOrder: leagueRounds + offset,
+    stage: "final",
+  });
+
+  if (mode === "top2") {
+    return [make("final", "League #1", "League #2", "Final", 1)];
+  }
+  if (mode === "top4") {
+    return [
+      make("sf1", "League #1", "League #4", "Semi-final 1", 1),
+      make("sf2", "League #2", "League #3", "Semi-final 2", 1),
+      make("final", "Winner Semi-final 1", "Winner Semi-final 2", "Final", 2),
+    ];
+  }
+  return [
+    make("qf1", "League #1", "League #8", "Quarter-final 1", 1),
+    make("qf2", "League #2", "League #7", "Quarter-final 2", 1),
+    make("qf3", "League #3", "League #6", "Quarter-final 3", 1),
+    make("qf4", "League #4", "League #5", "Quarter-final 4", 1),
+    make("sf1", "Winner Quarter-final 1", "Winner Quarter-final 4", "Semi-final 1", 2),
+    make("sf2", "Winner Quarter-final 2", "Winner Quarter-final 3", "Semi-final 2", 2),
+    make("final", "Winner Semi-final 1", "Winner Semi-final 2", "Final", 3),
+  ];
 }
 
 export function AdminAutoSchedulingPage() {
   const { token } = useAuth();
-  const [tab, setTab] = useState<Tab>("bookings");
+  const [tab, setTab] = useState<Tab>("setup");
 
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
-  const [venues, setVenues] = useState<Venue[]>([]);
   const [bookings, setBookings] = useState<GroundBooking[]>([]);
   const [matches, setMatches] = useState<MatchSummary[]>([]);
+  const [blackouts, setBlackouts] = useState<BlackoutDate[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -131,7 +276,23 @@ export function AdminAutoSchedulingPage() {
     () => tournaments.find((tournament) => tournament.id === selectedTournamentId) ?? null,
     [selectedTournamentId, tournaments],
   );
-  const teamName = (id: string) => teams.find((team) => team.id === id)?.name ?? "Team";
+
+  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
+  const [formatMode, setFormatMode] = useState<FormatMode>("single");
+  const [matchesPerTeam, setMatchesPerTeam] = useState("5");
+  const [finalsMode, setFinalsMode] = useState<FinalsMode>("top2");
+  const [allowConsecutiveDays, setAllowConsecutiveDays] = useState(true);
+
+  const [generating, setGenerating] = useState(false);
+  const [genError, setGenError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<SchedulePreviewResult | null>(null);
+  const [previewView, setPreviewView] = useState<"date" | "team">("team");
+  const [teamFilterView, setTeamFilterView] = useState("all");
+  const [editingIndex, setEditingIndex] = useState<number | null>(null);
+  const [editDraft, setEditDraft] = useState<EditDraft>({ date: "", time: "", location: "" });
+  const [publishing, setPublishing] = useState(false);
+  const [undoing, setUndoing] = useState(false);
+  const [publishedRun, setPublishedRun] = useState<{ runId: string; count: number } | null>(null);
 
   /* ----------------------------- initial data ----------------------------- */
   useEffect(() => {
@@ -143,19 +304,19 @@ export function AdminAutoSchedulingPage() {
     setLoading(true);
     setLoadError(null);
     Promise.all([
-      api.tournaments(),
-      api.teams(),
-      api.venues(),
-      api.groundBookings(token),
-      api.matches(),
+      api.tournaments().catch(() => [] as Tournament[]),
+      api.teams().catch(() => [] as Team[]),
+      api.groundBookings(token).catch(() => [] as GroundBooking[]),
+      api.matches().catch(() => [] as MatchSummary[]),
+      api.allBlackoutDates(token).catch(() => [] as BlackoutDate[]),
     ])
-      .then(([nextTournaments, nextTeams, nextVenues, nextBookings, nextMatches]) => {
+      .then(([nextTournaments, nextTeams, nextBookings, nextMatches, nextBlackouts]) => {
         if (!active) return;
         setTournaments(nextTournaments);
         setTeams(nextTeams);
-        setVenues(nextVenues);
         setBookings(nextBookings);
         setMatches(nextMatches);
+        setBlackouts(nextBlackouts);
         setSelectedTournamentId((current) => {
           if (current && nextTournaments.some((item) => item.id === current)) return current;
           return nextTournaments[0]?.id ?? "";
@@ -172,423 +333,212 @@ export function AdminAutoSchedulingPage() {
     };
   }, [reloadKey, token]);
 
-  /* ------------------------------ bookings -------------------------------- */
-  const [bookingForm, setBookingForm] = useState<BookingForm>(emptyBookingForm);
-  const [bookingError, setBookingError] = useState<string | null>(null);
-  const [bookingSaving, setBookingSaving] = useState(false);
-  const [bookingDeletingId, setBookingDeletingId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!selectedTournamentId) {
+      setSelectedTeamIds([]);
+      return;
+    }
+    const assigned = teams.filter((team) => team.tournamentId === selectedTournamentId);
+    setSelectedTeamIds((assigned.length > 0 ? assigned : teams).map((team) => team.id));
+    setPreview(null);
+    setEditingIndex(null);
+  }, [selectedTournamentId, teams]);
 
-  const sortedBookings = useMemo(
-    () =>
-      bookings
-        .slice()
-        .sort(
-          (a, b) =>
-            a.date.localeCompare(b.date) ||
-            a.startTime.localeCompare(b.startTime) ||
-            a.groundName.localeCompare(b.groundName),
-        ),
-    [bookings],
+  useEffect(() => {
+    if (selectedTeamIds.length === 0) return;
+    const needed = finalsNeeds[finalsMode];
+    if (selectedTeamIds.length < needed) setFinalsMode("none");
+  }, [finalsMode, selectedTeamIds.length]);
+
+  const resetPreview = () => {
+    setPreview(null);
+    setEditingIndex(null);
+    setGenError(null);
+    setPublishedRun(null);
+  };
+
+  const selectedTournamentStart = isoDateKey(selectedTournament?.startDate);
+  const selectedTournamentEnd = isoDateKey(selectedTournament?.endDate);
+
+  const compatibleBookings = useMemo(() => {
+    return bookings.filter((booking) => {
+      if (booking.type !== "available") return false;
+      if (booking.tournamentId && booking.tournamentId !== selectedTournamentId) return false;
+      if (selectedTournamentStart && booking.date < selectedTournamentStart) return false;
+      if (selectedTournamentEnd && booking.date > selectedTournamentEnd) return false;
+      return true;
+    });
+  }, [bookings, selectedTournamentEnd, selectedTournamentId, selectedTournamentStart]);
+
+  const existingTournamentMatches = useMemo(
+    () => matches.filter((match) => match.tournamentId === selectedTournamentId && match.entryType === "match").length,
+    [matches, selectedTournamentId],
   );
 
-  const updateBookingForm = <K extends keyof BookingForm>(key: K, value: BookingForm[K]) => {
-    setBookingForm((current) => ({ ...current, [key]: value }));
-  };
+  const activeBlackoutCount = useMemo(
+    () =>
+      blackouts.filter(
+        (row) =>
+          selectedTeamIds.includes(row.teamId) &&
+          (!row.tournamentId || row.tournamentId === selectedTournamentId),
+      ).length,
+    [blackouts, selectedTeamIds, selectedTournamentId],
+  );
 
-  const resetBookingForm = () => {
-    setBookingForm({ ...emptyBookingForm, tournamentId: selectedTournamentId });
-    setBookingError(null);
-  };
+  const participatingTeamIds = useMemo(
+    () => teams.filter((team) => selectedTeamIds.includes(team.id)).map((team) => team.id),
+    [selectedTeamIds, teams],
+  );
+  const selectedTeamCount = participatingTeamIds.length;
 
-  const refreshBookings = async () => {
-    if (!token) return;
-    const next = await api.groundBookings(token);
-    setBookings(next);
-  };
+  const customTarget = Math.max(1, Math.floor(Number(matchesPerTeam) || 0));
+  const leagueFixtures = useMemo(
+    () => buildLeagueFixtures(participatingTeamIds, formatMode, customTarget),
+    [customTarget, formatMode, participatingTeamIds],
+  );
+  const leagueRounds = useMemo(
+    () => leagueFixtures.reduce((max, fixture) => Math.max(max, fixture.roundOrder ?? 0), 0),
+    [leagueFixtures],
+  );
+  const finalFixtures = useMemo(() => buildFinalFixtures(finalsMode, leagueRounds), [finalsMode, leagueRounds]);
+  const allFixtures = useMemo(() => [...leagueFixtures, ...finalFixtures], [finalFixtures, leagueFixtures]);
 
-  const handleBookingSubmit = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!token) return;
-    setBookingError(null);
-    if (!bookingForm.groundName.trim()) {
-      setBookingError("Enter the ground name.");
-      return;
+  const teamMatchCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const id of participatingTeamIds) counts.set(id, 0);
+    for (const fixture of leagueFixtures) {
+      if (counts.has(fixture.homeTeamId)) {
+        counts.set(fixture.homeTeamId, (counts.get(fixture.homeTeamId) ?? 0) + 1);
+      }
+      if (counts.has(fixture.awayTeamId)) {
+        counts.set(fixture.awayTeamId, (counts.get(fixture.awayTeamId) ?? 0) + 1);
+      }
     }
-    if (!bookingForm.date) {
-      setBookingError("Choose a date.");
-      return;
-    }
-    if (bookingForm.endTime <= bookingForm.startTime) {
-      setBookingError("End time must be after start time.");
-      return;
-    }
-    const matchedVenue = venues.find(
-      (venue) => venue.name.trim().toLowerCase() === bookingForm.groundName.trim().toLowerCase(),
-    );
-    const payload = {
-      groundName: bookingForm.groundName.trim(),
-      venueId: matchedVenue?.id ?? null,
-      tournamentId: bookingForm.tournamentId || null,
-      date: bookingForm.date,
-      startTime: bookingForm.startTime,
-      endTime: bookingForm.endTime,
-      maxMatches: bookingForm.maxMatches.trim() ? Number(bookingForm.maxMatches) : null,
-      type: bookingForm.type,
-      notes: bookingForm.notes.trim() || null,
-    };
-    setBookingSaving(true);
-    try {
-      if (bookingForm.id) await api.updateGroundBooking(token, bookingForm.id, payload);
-      else await api.createGroundBooking(token, payload);
-      await refreshBookings();
-      setNotice(bookingForm.id ? "Ground booking updated." : "Ground booking added.");
-      const keepTournament = bookingForm.tournamentId;
-      setBookingForm({ ...emptyBookingForm, tournamentId: keepTournament });
-    } catch (caught) {
-      setBookingError(caught instanceof Error ? caught.message : "Unable to save the ground booking.");
-    } finally {
-      setBookingSaving(false);
-    }
-  };
+    return counts;
+  }, [leagueFixtures, participatingTeamIds]);
 
-  const handleEditBooking = (booking: GroundBooking) => {
-    setBookingForm({
-      id: booking.id,
-      groundName: booking.groundName,
-      tournamentId: booking.tournamentId ?? "",
-      date: booking.date,
-      startTime: booking.startTime,
-      endTime: booking.endTime,
-      maxMatches: booking.maxMatches ? String(booking.maxMatches) : "",
-      type: booking.type === "blocked" ? "blocked" : "available",
-      notes: booking.notes ?? "",
-    });
-    setBookingError(null);
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  };
+  const perTeamValues = [...teamMatchCounts.values()];
+  const minPerTeam = perTeamValues.length ? Math.min(...perTeamValues) : 0;
+  const maxPerTeam = perTeamValues.length ? Math.max(...perTeamValues) : 0;
+  const perTeamLabel =
+    perTeamValues.length === 0
+      ? "—"
+      : minPerTeam === maxPerTeam
+        ? `${minPerTeam} per team`
+        : `${minPerTeam}–${maxPerTeam} per team`;
 
-  const handleDeleteBooking = async (booking: GroundBooking) => {
-    if (!token) return;
-    if (!window.confirm(`Delete booking at ${booking.groundName} on ${formatDate(booking.date)}?`)) return;
-    setBookingDeletingId(booking.id);
-    try {
-      await api.deleteGroundBooking(token, booking.id);
-      await refreshBookings();
-      if (bookingForm.id === booking.id) resetBookingForm();
-      setNotice("Ground booking removed.");
-    } catch (caught) {
-      setBookingError(caught instanceof Error ? caught.message : "Unable to delete the ground booking.");
-    } finally {
-      setBookingDeletingId(null);
-    }
-  };
+  const formatLabel =
+    formatMode === "single"
+      ? "Single round robin"
+      : formatMode === "double"
+        ? "Double round robin"
+        : `Custom · ${customTarget} matches / team`;
 
-  /* ------------------------------ rules ----------------------------------- */
-  const [rulesForm, setRulesForm] = useState<RulesForm>(rulesFromTournament(null));
-  const [rulesSaving, setRulesSaving] = useState(false);
-  const [rulesNotice, setRulesNotice] = useState<string | null>(null);
-  const [rulesError, setRulesError] = useState<string | null>(null);
-  const [preview, setPreview] = useState<SchedulePreviewResult | null>(null);
-  const [publishedRun, setPublishedRun] = useState<{ runId: string; count: number } | null>(null);
-
-  useEffect(() => {
-    setRulesForm(rulesFromTournament(selectedTournament));
-    setRulesError(null);
-    setRulesNotice(null);
-  }, [selectedTournament]);
-
-  const ensureRulesSaved = async (nextRules: RulesForm, successMessage?: string): Promise<boolean> => {
-    if (!token || !selectedTournament) return false;
-    const payload: Partial<TournamentInput> = {
-      matchDurationMinutes: Number(nextRules.matchDurationMinutes) || 90,
-      slotGapMinutes: Number(nextRules.slotGapMinutes) || 0,
-      minRestDays: Number(nextRules.minRestDays) || 0,
-      maxMatchesPerTeam: Number(nextRules.maxMatchesPerTeam) || 0,
-      allowRepeatedOpponents: nextRules.allowRepeatedOpponents,
-    };
-    setRulesSaving(true);
-    setRulesError(null);
-    setRulesNotice(null);
-    try {
-      const updated = await api.updateTournament(token, selectedTournament.id, payload);
-      setTournaments((current) => current.map((item) => (item.id === updated.id ? updated : item)));
-      setRulesForm(rulesFromTournament(updated));
-      if (successMessage) setRulesNotice(successMessage);
-      setPreview(null);
-      return true;
-    } catch (caught) {
-      setRulesError(caught instanceof Error ? caught.message : "Unable to save scheduling rules.");
-      return false;
-    } finally {
-      setRulesSaving(false);
-    }
-  };
-
-  const handleSaveRules = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    await ensureRulesSaved(rulesForm, "Scheduling rules saved.");
-  };
-
-  /* ------------------------------ fixtures -------------------------------- */
-  const [fixtures, setFixtures] = useState<ScheduleFixture[]>([]);
-  const [fixturesLoading, setFixturesLoading] = useState(false);
-  const [fixtureError, setFixtureError] = useState<string | null>(null);
-  const [fixtureNotice, setFixtureNotice] = useState<string | null>(null);
-  const [savingFixtures, setSavingFixtures] = useState(false);
-  const [selectedTeamIds, setSelectedTeamIds] = useState<string[]>([]);
-  const [partialCount, setPartialCount] = useState("9");
-  const [manualHome, setManualHome] = useState("");
-  const [manualAway, setManualAway] = useState("");
-  const [manualRound, setManualRound] = useState("");
-
-  useEffect(() => {
-    if (teams.length === 0) return;
-    setSelectedTeamIds((current) => {
-      if (current.length > 0) return current;
-      return teams.map((team) => team.id);
-    });
-  }, [teams]);
-
-  useEffect(() => {
-    let active = true;
-    if (!token || !selectedTournamentId) {
-      setFixtures([]);
-      return;
-    }
-    setFixturesLoading(true);
-    setFixtureError(null);
-    setFixtureNotice(null);
-    setPreview(null);
-    setPublishedRun(null);
-    api
-      .scheduleFixtures(token, selectedTournamentId)
-      .then((list) => {
-        if (active) setFixtures(list);
-      })
-      .catch((caught) => {
-        if (active) setFixtureError(caught instanceof Error ? caught.message : "Unable to load fixtures.");
-      })
-      .finally(() => {
-        if (active) setFixturesLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [selectedTournamentId, token]);
+  const finalsLabel =
+    finalsMode === "none"
+      ? "No finals"
+      : finalsMode === "top2"
+        ? "Final (Top 2)"
+        : finalsMode === "top4"
+          ? "Semi-finals + Final (Top 4)"
+          : "Quarter-finals + Semi-finals + Final (Top 8)";
 
   const toggleTeam = (teamId: string) => {
+    resetPreview();
     setSelectedTeamIds((current) =>
       current.includes(teamId) ? current.filter((id) => id !== teamId) : [...current, teamId],
     );
   };
 
-  const fixturePairKey = (a: string, b: string) => [a, b].sort().join("|");
-
-  const buildRoundRobin = async (double: boolean) => {
-    setFixtureError(null);
-    setFixtureNotice(null);
-    const chosen = teams.filter((team) => selectedTeamIds.includes(team.id));
-    if (chosen.length < 2) {
-      setFixtureError("Select at least 2 teams.");
-      return;
+  const handleTournamentChange = (value: string) => {
+    setSelectedTournamentId(value);
+    resetPreview();
+    setGenError(null);
+    setNotice(null);
+    const tournament = tournaments.find((item) => item.id === value) ?? null;
+    if (tournament) {
+      setAllowConsecutiveDays((tournament.minRestDays ?? 0) === 0);
+      if (tournament.maxMatchesPerTeam > 0) setMatchesPerTeam(String(tournament.maxMatchesPerTeam));
     }
-    if (double && selectedTournament && !rulesForm.allowRepeatedOpponents) {
-      const nextRules = { ...rulesForm, allowRepeatedOpponents: true };
-      setRulesForm(nextRules);
-      const saved = await ensureRulesSaved(nextRules, "Repeated opponents enabled for double round-robin.");
-      if (!saved) return;
-    }
-    const generated: ScheduleFixture[] = [];
-    for (let i = 0; i < chosen.length; i += 1) {
-      for (let j = i + 1; j < chosen.length; j += 1) {
-        generated.push({
-          homeTeamId: chosen[i].id,
-          awayTeamId: chosen[j].id,
-          roundLabel: double ? "Leg 1" : "Round Robin",
-        });
-        if (double) {
-          generated.push({
-            homeTeamId: chosen[j].id,
-            awayTeamId: chosen[i].id,
-            roundLabel: "Leg 2",
-          });
-        }
-      }
-    }
-    setFixtures(generated);
-    setFixtureNotice(`${generated.length} fixtures generated. Save them to keep this fixture list.`);
-    setPreview(null);
-  };
-
-  const buildPartialFixtures = () => {
-    setFixtureError(null);
-    setFixtureNotice(null);
-    const chosenIds = selectedTeamIds.filter((id) => teams.some((team) => team.id === id));
-    if (chosenIds.length < 2) {
-      setFixtureError("Select at least 2 teams.");
-      return;
-    }
-    const count = Math.max(1, Math.floor(Number(partialCount) || 0));
-    const allPairs: { homeTeamId: string; awayTeamId: string }[] = [];
-    for (let i = 0; i < chosenIds.length; i += 1) {
-      for (let j = i + 1; j < chosenIds.length; j += 1) {
-        allPairs.push({ homeTeamId: chosenIds[i], awayTeamId: chosenIds[j] });
-      }
-    }
-    if (count > allPairs.length) {
-      setFixtureError(`Only ${allPairs.length} unique fixtures are possible with ${chosenIds.length} teams.`);
-      return;
-    }
-    const pool = shuffle(allPairs);
-    const appearances = new Map<string, number>();
-    const picked: ScheduleFixture[] = [];
-    while (picked.length < count && pool.length > 0) {
-      let bestIndex = 0;
-      let bestScore = Number.POSITIVE_INFINITY;
-      for (let i = 0; i < pool.length; i += 1) {
-        const pair = pool[i];
-        const aCount = appearances.get(pair.homeTeamId) ?? 0;
-        const bCount = appearances.get(pair.awayTeamId) ?? 0;
-        const score = (aCount + bCount) * 10 + Math.abs(aCount - bCount);
-        if (score < bestScore) {
-          bestScore = score;
-          bestIndex = i;
-        }
-      }
-      const [chosenPair] = pool.splice(bestIndex, 1);
-      picked.push({ ...chosenPair, roundLabel: "League" });
-      appearances.set(chosenPair.homeTeamId, (appearances.get(chosenPair.homeTeamId) ?? 0) + 1);
-      appearances.set(chosenPair.awayTeamId, (appearances.get(chosenPair.awayTeamId) ?? 0) + 1);
-    }
-    setFixtures(picked);
-    setFixtureNotice(`${picked.length} balanced fixtures selected from ${chosenIds.length} teams.`);
-    setPreview(null);
-  };
-
-  const handleAddManualFixture = () => {
-    setFixtureError(null);
-    setFixtureNotice(null);
-    if (!manualHome || !manualAway) {
-      setFixtureError("Choose both teams.");
-      return;
-    }
-    if (manualHome === manualAway) {
-      setFixtureError("Team A and Team B must be different.");
-      return;
-    }
-    if (!rulesForm.allowRepeatedOpponents) {
-      const key = fixturePairKey(manualHome, manualAway);
-      const exists = fixtures.some((fixture) => fixturePairKey(fixture.homeTeamId, fixture.awayTeamId) === key);
-      if (exists) {
-        setFixtureError("These teams already appear in the fixture list. Enable repeated opponents to add them again.");
-        return;
-      }
-    }
-    setFixtures((current) => [
-      ...current,
-      {
-        homeTeamId: manualHome,
-        awayTeamId: manualAway,
-        roundLabel: manualRound.trim() || "Custom",
-      },
-    ]);
-    setManualHome("");
-    setManualAway("");
-    setManualRound("");
-    setPreview(null);
-  };
-
-  const removeFixture = (index: number) => {
-    setFixtures((current) => current.filter((_, i) => i !== index));
-    setPreview(null);
-  };
-
-  const handleSaveFixtures = async () => {
-    if (!token || !selectedTournamentId) return;
-    setFixtureError(null);
-    setFixtureNotice(null);
-    if (fixtures.length === 0) {
-      setFixtureError("Add or generate at least one fixture first.");
-      return;
-    }
-    const payload: ScheduleFixtureInput[] = fixtures.map((fixture) => ({
-      homeTeamId: fixture.homeTeamId,
-      awayTeamId: fixture.awayTeamId,
-      roundLabel: fixture.roundLabel ?? null,
-    }));
-    setSavingFixtures(true);
-    try {
-      const saved = await api.saveScheduleFixtures(token, selectedTournamentId, payload);
-      setFixtures(saved);
-      setFixtureNotice(`${saved.length} fixtures saved for ${selectedTournament?.name ?? "this tournament"}.`);
-      setPreview(null);
-    } catch (caught) {
-      setFixtureError(caught instanceof Error ? caught.message : "Unable to save fixtures.");
-    } finally {
-      setSavingFixtures(false);
-    }
-  };
-
-  /* ------------------------------ generate -------------------------------- */
-  const compatibleBookings = useMemo(() => {
-    const startKey = isoDateKey(selectedTournament?.startDate);
-    const endKey = isoDateKey(selectedTournament?.endDate);
-    return sortedBookings.filter((booking) => {
-      if (booking.type !== "available") return false;
-      if (booking.tournamentId && booking.tournamentId !== selectedTournamentId) return false;
-      if (startKey && booking.date < startKey) return false;
-      if (endKey && booking.date > endKey) return false;
-      return true;
-    });
-  }, [selectedTournament, selectedTournamentId, sortedBookings]);
-  const [selectedBookingIds, setSelectedBookingIds] = useState<string[]>([]);
-  const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState<string | null>(null);
-  const [publishing, setPublishing] = useState(false);
-  const [undoing, setUndoing] = useState(false);
-
-  useEffect(() => {
-    setSelectedBookingIds(compatibleBookings.map((booking) => booking.id));
-    setPreview(null);
-  }, [compatibleBookings]);
-
-  const tournamentMatchCount = useMemo(
-    () => matches.filter((match) => match.tournamentId === selectedTournamentId && match.entryType === "match").length,
-    [matches, selectedTournamentId],
-  );
-
-  const toggleBookingSelection = (id: string) => {
-    setSelectedBookingIds((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
   };
 
   const handleGenerate = async () => {
-    if (!token || !selectedTournament) return;
+    if (!token || !selectedTournament) {
+      setGenError("Select a tournament first.");
+      return;
+    }
+    const rawTarget = Number(matchesPerTeam);
+    if (formatMode === "custom" && (!Number.isFinite(rawTarget) || rawTarget < 1 || rawTarget > 100)) {
+      setGenError("Enter a valid number of matches per team (1–100).");
+      return;
+    }
+    if (selectedTeamCount < 2) {
+      setGenError("Select at least 2 teams.");
+      return;
+    }
+    if (selectedTeamCount < finalsNeeds[finalsMode]) {
+      setGenError("Select enough teams for the chosen finals format.");
+      return;
+    }
+    if (!selectedTournamentStart || !selectedTournamentEnd) {
+      setGenError("Set the tournament start and end dates before generating a schedule.");
+      return;
+    }
+    if (selectedTournamentEnd < selectedTournamentStart) {
+      setGenError("The tournament end date must be after its start date.");
+      return;
+    }
+    if (allFixtures.length === 0) {
+      setGenError("No fixtures could be generated. Check the teams and format.");
+      return;
+    }
+    if (allFixtures.length > 500) {
+      setGenError(`This format creates ${allFixtures.length} matches. The schedule supports up to 500 matches at a time — reduce teams or matches per team.`);
+      return;
+    }
+
+    setGenerating(true);
     setGenError(null);
     setNotice(null);
     setPublishedRun(null);
-    if (fixtures.length === 0) {
-      setGenError("Add fixtures in the Fixtures & Rules tab before generating a schedule.");
-      setTab("fixtures");
-      return;
-    }
-    if (selectedBookingIds.length === 0) {
-      setGenError("Select at least one available ground booking for this tournament.");
-      return;
-    }
-    setGenerating(true);
+    setEditingIndex(null);
     try {
+      const appearances = participatingTeamIds.map((id) => teamMatchCounts.get(id) ?? 0);
+      const maxAppearances = appearances.length ? Math.max(...appearances) : 0;
+      const finalRoundsForTeam = finalsMode === "top8" ? 3 : finalsMode === "top4" ? 2 : finalsMode === "top2" ? 1 : 0;
+      const pairKeys = leagueFixtures.map((fixture) =>
+        [fixture.homeTeamId, fixture.awayTeamId].sort().join("|"),
+      );
+      const needsRepeatedOpponents = new Set(pairKeys).size < pairKeys.length;
+
+      const updatedTournament = await api.updateTournament(token, selectedTournament.id, {
+        maxMatchesPerTeam: maxAppearances + finalRoundsForTeam,
+        allowRepeatedOpponents: needsRepeatedOpponents,
+        minRestDays: allowConsecutiveDays ? 0 : 1,
+      });
+      setTournaments((current) =>
+        current.map((item) => (item.id === updatedTournament.id ? updatedTournament : item)),
+      );
+
       const result = await api.generateSchedule(token, {
         tournamentId: selectedTournament.id,
-        fixtures: fixtures.map((fixture) => ({
+        fixtures: allFixtures.map((fixture) => ({
           homeTeamId: fixture.homeTeamId,
           awayTeamId: fixture.awayTeamId,
-          roundLabel: fixture.roundLabel ?? null,
+          homeTeamName: fixture.homeTeamName,
+          awayTeamName: fixture.awayTeamName,
+          roundLabel: fixture.roundLabel,
+          roundOrder: fixture.roundOrder,
+          stage: fixture.stage,
         })),
-        bookingIds: selectedBookingIds,
+        bookingIds: compatibleBookings.map((booking) => booking.id),
       });
       setPreview(result);
+      setPreviewView("team");
+      setTeamFilterView("all");
+      setTab("preview");
+      setNotice(`Schedule generated: ${result.stats.scheduled} of ${result.stats.fixtures} matches placed.`);
+      window.dispatchEvent(new Event("acticos:data-updated"));
     } catch (caught) {
       setGenError(caught instanceof Error ? caught.message : "Unable to generate the schedule.");
     } finally {
@@ -596,12 +546,101 @@ export function AdminAutoSchedulingPage() {
     }
   };
 
+  const previewByDate = useMemo(() => {
+    const groups = new Map<string, { match: ScheduleMatch; index: number }[]>();
+    (preview?.scheduled ?? []).forEach((match, index) => {
+      const list = groups.get(match.date) ?? [];
+      list.push({ match, index });
+      groups.set(match.date, list);
+    });
+    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
+  }, [preview]);
+
+  const teamSchedules = useMemo(() => {
+    const rowsByTeam = new Map<string, TeamScheduleRow[]>();
+    const namesByTeam = new Map<string, string>();
+    for (const match of preview?.scheduled ?? []) {
+      if (isTbdId(match.homeTeamId) || isTbdId(match.awayTeamId)) continue;
+      namesByTeam.set(match.homeTeamId, match.homeTeamName);
+      namesByTeam.set(match.awayTeamId, match.awayTeamName);
+      const base = {
+        matchNumber: match.matchNumber,
+        date: match.date,
+        time: match.time,
+        ground: match.location?.trim() || "Ground TBD",
+        roundLabel: match.roundLabel,
+      };
+      const homeRows = rowsByTeam.get(match.homeTeamId) ?? [];
+      homeRows.push({ ...base, opponent: match.awayTeamName });
+      rowsByTeam.set(match.homeTeamId, homeRows);
+      const awayRows = rowsByTeam.get(match.awayTeamId) ?? [];
+      awayRows.push({ ...base, opponent: match.homeTeamName });
+      rowsByTeam.set(match.awayTeamId, awayRows);
+    }
+    return [...rowsByTeam.entries()]
+      .map(([teamId, rows]) => ({
+        teamId,
+        teamName: namesByTeam.get(teamId) ?? teams.find((team) => team.id === teamId)?.name ?? "Team",
+        rows: rows
+          .slice()
+          .sort(
+            (a, b) =>
+              a.date.localeCompare(b.date) ||
+              a.time.localeCompare(b.time) ||
+              a.matchNumber.localeCompare(b.matchNumber),
+          ),
+      }))
+      .sort((a, b) => a.teamName.localeCompare(b.teamName));
+  }, [preview, teams]);
+
+  const filteredTeamSchedules = useMemo(
+    () => (teamFilterView === "all" ? teamSchedules : teamSchedules.filter((item) => item.teamId === teamFilterView)),
+    [teamFilterView, teamSchedules],
+  );
+
+  const finalMatches = useMemo(
+    () => (preview?.scheduled ?? []).filter((match) => isTbdId(match.homeTeamId) || isTbdId(match.awayTeamId)),
+    [preview],
+  );
+
+  const startEditing = (index: number, match: ScheduleMatch) => {
+    setEditingIndex(index);
+    setEditDraft({ date: match.date, time: match.time, location: match.location ?? "" });
+    setGenError(null);
+  };
+
+  const saveEdit = (index: number) => {
+    if (!preview) return;
+    const date = editDraft.date.trim();
+    const time = editDraft.time.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) {
+      setGenError("Choose a valid date and time before saving.");
+      return;
+    }
+    const location = editDraft.location.trim() || "Ground TBD";
+    const endTime = addMinutesToTime(time, preview.rules.matchDurationMinutes);
+    setPreview((current) =>
+      current
+        ? {
+            ...current,
+            scheduled: current.scheduled.map((item, itemIndex) =>
+              itemIndex === index
+                ? { ...item, date, time, endTime, scheduledAt: `${date}T${time}`, location }
+                : item,
+            ),
+          }
+        : current,
+    );
+    setEditingIndex(null);
+    setGenError(null);
+  };
+
   const handlePublish = async () => {
     if (!token || !selectedTournament || !preview || preview.scheduled.length === 0) return;
     if (
       preview.unplaced.length > 0 &&
       !window.confirm(
-        `${preview.unplaced.length} fixture${preview.unplaced.length === 1 ? "" : "s"} could not be placed. Publish only the ${preview.scheduled.length} scheduled matches?`,
+        `${preview.unplaced.length} match${preview.unplaced.length === 1 ? "" : "es"} could not be placed. Publish only the ${preview.scheduled.length} scheduled matches?`,
       )
     ) {
       return;
@@ -611,21 +650,30 @@ export function AdminAutoSchedulingPage() {
     try {
       const result = await api.commitSchedule(token, {
         tournamentId: selectedTournament.id,
-        matches: preview.scheduled.map((match) => ({
-          homeTeamId: match.homeTeamId,
-          awayTeamId: match.awayTeamId,
-          scheduledAt: match.scheduledAt,
-          location: match.location,
-          venueId: match.venueId,
-          matchNumber: match.matchNumber,
-          roundLabel: match.roundLabel,
-          format: match.format,
-          title: `${match.homeTeamName} vs ${match.awayTeamName}`,
-        })),
+        matches: preview.scheduled.map((match) => {
+          const homeTbd = isTbdId(match.homeTeamId);
+          const awayTbd = isTbdId(match.awayTeamId);
+          const title =
+            homeTbd || awayTbd
+              ? `${match.roundLabel?.trim() || "Match"} — ${match.homeTeamName} vs ${match.awayTeamName}`
+              : `${match.homeTeamName} vs ${match.awayTeamName}`;
+          return {
+            homeTeamId: homeTbd ? null : match.homeTeamId,
+            awayTeamId: awayTbd ? null : match.awayTeamId,
+            scheduledAt: match.scheduledAt,
+            location: match.location?.trim() || "Ground TBD",
+            venueId: match.venueId,
+            matchNumber: match.matchNumber,
+            roundLabel: match.roundLabel,
+            format: match.format,
+            title,
+          };
+        }),
       });
       setPublishedRun({ runId: result.runId, count: result.created });
       setNotice(`Published ${result.created} matches to the schedule.`);
       setPreview(null);
+      setEditingIndex(null);
       window.dispatchEvent(new Event("acticos:data-updated"));
       setReloadKey((key) => key + 1);
     } catch (caught) {
@@ -653,17 +701,6 @@ export function AdminAutoSchedulingPage() {
     }
   };
 
-  const previewByDate = useMemo(() => {
-    const groups = new Map<string, SchedulePreviewResult["scheduled"]>();
-    for (const match of preview?.scheduled ?? []) {
-      const list = groups.get(match.date) ?? [];
-      list.push(match);
-      groups.set(match.date, list);
-    }
-    return [...groups.entries()].sort(([a], [b]) => a.localeCompare(b));
-  }, [preview]);
-
-  /* ------------------------------- render --------------------------------- */
   if (loading) {
     return (
       <div className="grid min-h-[300px] place-items-center">
@@ -672,22 +709,19 @@ export function AdminAutoSchedulingPage() {
     );
   }
 
-  const selectedTeamCount = selectedTeamIds.filter((id) => teams.some((team) => team.id === id)).length;
-  const fixturesTeamSummary = new Map<string, number>();
-  for (const fixture of fixtures) {
-    fixturesTeamSummary.set(fixture.homeTeamId, (fixturesTeamSummary.get(fixture.homeTeamId) ?? 0) + 1);
-    fixturesTeamSummary.set(fixture.awayTeamId, (fixturesTeamSummary.get(fixture.awayTeamId) ?? 0) + 1);
-  }
-
   return (
     <div className="space-y-6">
       <AdminPageHeader
         eyebrow="Management"
         title="Auto Scheduling"
-        description="Add ground bookings, prepare tournament fixtures and rules, then generate and publish a conflict-free schedule."
+        description="Pick your teams and format, generate every match including finals, review and adjust the schedule, then publish."
         icon={<CalendarClock className="h-5 w-5" />}
         actions={
-          <button type="button" onClick={() => setReloadKey((key) => key + 1)} className={buttonStyles({ variant: "outline", size: "sm" })}>
+          <button
+            type="button"
+            onClick={() => setReloadKey((key) => key + 1)}
+            className={buttonStyles({ variant: "outline", size: "sm" })}
+          >
             <RefreshCw className="h-4 w-4" />
             Refresh
           </button>
@@ -710,9 +744,8 @@ export function AdminAutoSchedulingPage() {
       <div className="flex flex-wrap gap-1.5 rounded-xl bg-surface p-1.5">
         {(
           [
-            { key: "bookings", label: "1. Ground Bookings", icon: MapPin },
-            { key: "fixtures", label: "2. Fixtures & Rules", icon: ListChecks },
-            { key: "generate", label: "3. Generate Schedule", icon: Sparkles },
+            { key: "setup", label: "1. Teams & Format", icon: ListChecks },
+            { key: "preview", label: "2. Generate & Publish", icon: Sparkles },
           ] as const
         ).map((item) => {
           const Icon = item.icon;
@@ -730,259 +763,39 @@ export function AdminAutoSchedulingPage() {
         })}
       </div>
 
-      {/* Tab 1: Ground Bookings */}
-      {tab === "bookings" ? (
-        <div className="grid gap-6 lg:grid-cols-12">
-          <form onSubmit={handleBookingSubmit} className={cn(adminCardClass, "space-y-4 p-5 lg:col-span-4")}>
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">
-                  {bookingForm.id ? "Edit ground booking" : "Add ground booking"}
-                </h2>
-                <p className="mt-1 text-xs text-ink-soft">Bookings become slots for the scheduler.</p>
-              </div>
-              {bookingForm.id ? (
-                <button type="button" onClick={resetBookingForm} className="text-xs font-medium text-ink-soft underline-offset-2 hover:underline">
-                  Cancel edit
-                </button>
-              ) : null}
-            </div>
-
-            {bookingError ? (
-              <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-                <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                {bookingError}
-              </div>
-            ) : null}
-
+      {tab === "setup" ? (
+        <div className="space-y-5">
+          <div className={cn(adminCardClass, "space-y-4 p-5")}>
             <div>
-              <label htmlFor="booking-ground" className={adminLabelClass}>Ground name</label>
-              <input
-                id="booking-ground"
-                list="venue-names"
-                value={bookingForm.groundName}
-                onChange={(event) => updateBookingForm("groundName", event.target.value)}
-                placeholder="e.g. Wankhede Stadium"
-                className={adminFieldClass}
-                required
-              />
-              <datalist id="venue-names">
-                {venues.map((venue) => (
-                  <option key={venue.id} value={venue.name} />
-                ))}
-              </datalist>
-            </div>
-
-            <div>
-              <label htmlFor="booking-tournament" className={adminLabelClass}>Tournament (optional)</label>
+              <label htmlFor="sched-tournament" className={adminLabelClass}>
+                Tournament
+              </label>
               <select
-                id="booking-tournament"
-                value={bookingForm.tournamentId}
-                onChange={(event) => updateBookingForm("tournamentId", event.target.value)}
+                id="sched-tournament"
+                value={selectedTournamentId}
+                onChange={(event) => handleTournamentChange(event.target.value)}
                 className={adminFieldClass}
               >
-                <option value="">Open pool (any tournament)</option>
+                {tournaments.length === 0 ? <option value="">No tournaments found</option> : null}
                 {tournaments.map((tournament) => (
-                  <option key={tournament.id} value={tournament.id}>{tournament.name}</option>
+                  <option key={tournament.id} value={tournament.id}>
+                    {tournament.name}
+                  </option>
                 ))}
               </select>
             </div>
-
-            <div>
-              <label className={adminLabelClass}>Date</label>
-              <AdminDateInput
-                value={bookingForm.date}
-                onChange={(value) => updateBookingForm("date", value)}
-                placeholder="Select booking date"
-                required
-              />
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="booking-start" className={adminLabelClass}>Start time</label>
-                <input
-                  id="booking-start"
-                  type="time"
-                  value={bookingForm.startTime}
-                  onChange={(event) => updateBookingForm("startTime", event.target.value)}
-                  className={adminFieldClass}
-                  required
-                />
+            {selectedTournament ? (
+              <div className="flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                  <CalendarDays className="h-3.5 w-3.5" />
+                  {formatDate(selectedTournament.startDate)} – {formatDate(selectedTournament.endDate)}
+                </span>
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                  <ListChecks className="h-3.5 w-3.5" />
+                  Existing matches: {existingTournamentMatches}
+                </span>
               </div>
-              <div>
-                <label htmlFor="booking-end" className={adminLabelClass}>End time</label>
-                <input
-                  id="booking-end"
-                  type="time"
-                  value={bookingForm.endTime}
-                  onChange={(event) => updateBookingForm("endTime", event.target.value)}
-                  className={adminFieldClass}
-                  required
-                />
-              </div>
-            </div>
-
-            <div className="grid grid-cols-2 gap-3">
-              <div>
-                <label htmlFor="booking-type" className={adminLabelClass}>Booking type</label>
-                <select
-                  id="booking-type"
-                  value={bookingForm.type}
-                  onChange={(event) => updateBookingForm("type", event.target.value as BookingForm["type"])}
-                  className={adminFieldClass}
-                >
-                  <option value="available">Available</option>
-                  <option value="blocked">Blocked / unavailable</option>
-                </select>
-              </div>
-              <div>
-                <label htmlFor="booking-max" className={adminLabelClass}>Max matches</label>
-                <input
-                  id="booking-max"
-                  type="number"
-                  min={0}
-                  max={50}
-                  value={bookingForm.maxMatches}
-                  onChange={(event) => updateBookingForm("maxMatches", event.target.value)}
-                  placeholder="Auto"
-                  className={adminFieldClass}
-                />
-              </div>
-            </div>
-
-            <div>
-              <label htmlFor="booking-notes" className={adminLabelClass}>Notes</label>
-              <textarea
-                id="booking-notes"
-                rows={2}
-                value={bookingForm.notes}
-                onChange={(event) => updateBookingForm("notes", event.target.value)}
-                placeholder="Pitch details, contact person, booking note…"
-                className={adminTextareaClass}
-              />
-            </div>
-
-            <button type="submit" disabled={bookingSaving} className={buttonStyles({ size: "sm", className: "w-full justify-center" })}>
-              {bookingSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : bookingForm.id ? <Save className="h-4 w-4" /> : <Plus className="h-4 w-4" />}
-              {bookingForm.id ? "Update booking" : "Add booking"}
-            </button>
-          </form>
-
-          <div className="space-y-4 lg:col-span-8">
-            <div className={cn(adminCardClass, "p-5")}>
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div>
-                  <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">All ground bookings</h2>
-                  <p className="mt-1 text-xs text-ink-soft">
-                    {sortedBookings.length} booking{sortedBookings.length === 1 ? "" : "s"} · different grounds can host different tournaments on the same day
-                  </p>
-                </div>
-              </div>
-
-              {sortedBookings.length === 0 ? (
-                <div className="mt-6 rounded-xl border border-dashed border-line p-8 text-center">
-                  <MapPin className="mx-auto h-7 w-7 text-ink-soft/60" />
-                  <p className="mt-3 text-sm font-medium text-ink">No ground bookings yet</p>
-                  <p className="mt-1 text-xs text-ink-soft">Add your first booking to create slots for auto scheduling.</p>
-                </div>
-              ) : (
-                <div className="mt-4 space-y-2.5">
-                  {sortedBookings.map((booking) => (
-                    <div
-                      key={booking.id}
-                      className={cn(
-                        "flex flex-col gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center sm:justify-between",
-                        booking.type === "blocked" ? "border-rose-200 bg-rose-50/50" : "border-line bg-surface/60",
-                      )}
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <p className="text-sm font-semibold text-ink">{booking.groundName}</p>
-                          <span
-                            className={cn(
-                              "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide",
-                              booking.type === "blocked"
-                                ? "bg-rose-100 text-rose-700"
-                                : "bg-emerald-100 text-emerald-700",
-                            )}
-                          >
-                            {booking.type === "blocked" ? <Ban className="h-3 w-3" /> : <CheckCircle2 className="h-3 w-3" />}
-                            {booking.type === "blocked" ? "Blocked" : "Available"}
-                          </span>
-                        </div>
-                        <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
-                          <span className="inline-flex items-center gap-1 font-medium text-ink">
-                            <CalendarDays className="h-3.5 w-3.5" />
-                            {formatDate(booking.date)}
-                          </span>
-                          <span className="inline-flex items-center gap-1">
-                            <Clock className="h-3.5 w-3.5" />
-                            {booking.startTime} – {booking.endTime}
-                          </span>
-                          <span>· {booking.tournamentName ?? "Open pool"}</span>
-                          {booking.maxMatches ? <span>· max {booking.maxMatches} matches</span> : null}
-                        </p>
-                        {booking.notes ? <p className="mt-1.5 text-xs text-ink-soft">{booking.notes}</p> : null}
-                      </div>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleEditBooking(booking)}
-                          className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-ink-soft transition-colors hover:text-ink"
-                          aria-label={`Edit booking at ${booking.groundName}`}
-                        >
-                          <Pencil className="h-3.5 w-3.5" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void handleDeleteBooking(booking)}
-                          disabled={bookingDeletingId === booking.id}
-                          className="grid h-8 w-8 place-items-center rounded-lg border border-line bg-white text-ink-soft transition-colors hover:border-red-200 hover:text-red-600"
-                          aria-label={`Delete booking at ${booking.groundName}`}
-                        >
-                          {bookingDeletingId === booking.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </div>
-      ) : null}
-
-      {/* Tab 2: Fixtures & Rules */}
-      {tab === "fixtures" ? (
-        <div className="space-y-5">
-          <div className={cn(adminCardClass, "p-5")}>
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="sm:col-span-2">
-                <label htmlFor="sched-tournament" className={adminLabelClass}>Tournament</label>
-                <select
-                  id="sched-tournament"
-                  value={selectedTournamentId}
-                  onChange={(event) => setSelectedTournamentId(event.target.value)}
-                  className={adminFieldClass}
-                >
-                  {tournaments.length === 0 ? <option value="">No tournaments found</option> : null}
-                  {tournaments.map((tournament) => (
-                    <option key={tournament.id} value={tournament.id}>{tournament.name}</option>
-                  ))}
-                </select>
-              </div>
-              {selectedTournament ? (
-                <div className="sm:col-span-2 flex flex-wrap items-center gap-2 self-end text-xs text-ink-soft">
-                  <span className="rounded-lg border border-line bg-surface px-2.5 py-1.5">
-                    Dates: {formatDate(selectedTournament.startDate)} – {formatDate(selectedTournament.endDate)}
-                  </span>
-                  <span className="rounded-lg border border-line bg-surface px-2.5 py-1.5">
-                    Existing matches: {tournamentMatchCount}
-                  </span>
-                </div>
-              ) : null}
-            </div>
+            ) : null}
           </div>
 
           {!selectedTournament ? (
@@ -990,395 +803,310 @@ export function AdminAutoSchedulingPage() {
               Create a tournament first from Tournaments.
             </div>
           ) : (
-            <div className="grid gap-6 lg:grid-cols-12">
-              <div className="space-y-5 lg:col-span-4">
-                <form onSubmit={handleSaveRules} className={cn(adminCardClass, "space-y-4 p-5")}>
+            <>
+              <div className={cn(adminCardClass, "space-y-4 p-5")}>
+                <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
-                    <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Tournament scheduling rules</h2>
-                    <p className="mt-1 text-xs text-ink-soft">Applied every time the generator runs for this tournament.</p>
+                    <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Teams</h2>
+                    <p className="mt-1 text-xs text-ink-soft">
+                      {selectedTeamCount} of {teams.length} teams selected. Teams linked to this tournament are selected
+                      automatically.
+                    </p>
                   </div>
-                  {rulesError ? (
-                    <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {rulesError}
-                    </div>
-                  ) : null}
-                  {rulesNotice ? (
-                    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {rulesNotice}
-                    </div>
-                  ) : null}
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label htmlFor="rule-duration" className={adminLabelClass}>Match duration (min)</label>
-                      <input
-                        id="rule-duration"
-                        type="number"
-                        min={15}
-                        max={600}
-                        value={rulesForm.matchDurationMinutes}
-                        onChange={(event) => setRulesForm((current) => ({ ...current, matchDurationMinutes: event.target.value }))}
-                        className={adminFieldClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="rule-gap" className={adminLabelClass}>Gap at ground (min)</label>
-                      <input
-                        id="rule-gap"
-                        type="number"
-                        min={0}
-                        max={300}
-                        value={rulesForm.slotGapMinutes}
-                        onChange={(event) => setRulesForm((current) => ({ ...current, slotGapMinutes: event.target.value }))}
-                        className={adminFieldClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="rule-rest" className={adminLabelClass}>Min rest days</label>
-                      <input
-                        id="rule-rest"
-                        type="number"
-                        min={0}
-                        max={30}
-                        value={rulesForm.minRestDays}
-                        onChange={(event) => setRulesForm((current) => ({ ...current, minRestDays: event.target.value }))}
-                        className={adminFieldClass}
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="rule-max" className={adminLabelClass}>Max matches / team</label>
-                      <input
-                        id="rule-max"
-                        type="number"
-                        min={0}
-                        max={100}
-                        value={rulesForm.maxMatchesPerTeam}
-                        onChange={(event) => setRulesForm((current) => ({ ...current, maxMatchesPerTeam: event.target.value }))}
-                        className={adminFieldClass}
-                      />
-                    </div>
-                  </div>
-                  <label className="flex items-start gap-2.5 text-sm text-ink">
-                    <input
-                      type="checkbox"
-                      checked={rulesForm.allowRepeatedOpponents}
-                      onChange={(event) =>
-                        setRulesForm((current) => ({ ...current, allowRepeatedOpponents: event.target.checked }))
-                      }
-                      className="mt-0.5 h-4 w-4 rounded border-line accent-ink"
-                    />
-                    <span>
-                      <span className="block font-medium">Allow repeated opponents</span>
-                      <span className="mt-0.5 block text-[11px] text-ink-soft">
-                        Needed for double round-robin or rematches.
-                      </span>
-                    </span>
-                  </label>
-                  <p className="rounded-lg bg-surface p-2.5 text-[11px] leading-relaxed text-ink-soft">
-                    Always enforced: max 1 match per team per calendar day across all tournaments, no ground switching on
-                    the same day, team blackout dates, and ground slot gaps.
-                  </p>
-                  <button type="submit" disabled={rulesSaving} className={buttonStyles({ variant: "outline", size: "sm", className: "w-full justify-center" })}>
-                    {rulesSaving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                    Save rules
-                  </button>
-                </form>
-              </div>
-
-              <div className="space-y-5 lg:col-span-8">
-                <div className={cn(adminCardClass, "space-y-4 p-5")}>
-                  <div className="flex flex-wrap items-start justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Teams & fixture generator</h2>
-                      <p className="mt-1 text-xs text-ink-soft">
-                        {selectedTeamCount} of {teams.length} teams selected. Fixture lists do not need to include every team.
-                      </p>
-                    </div>
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTeamIds(teams.map((team) => team.id))}
-                        className="text-xs font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-                      >
-                        Select all
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setSelectedTeamIds([])}
-                        className="text-xs font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline"
-                      >
-                        Clear
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid max-h-44 gap-1.5 overflow-y-auto rounded-xl border border-line p-2.5 sm:grid-cols-2 lg:grid-cols-3">
-                    {teams.map((team) => (
-                      <label key={team.id} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink hover:bg-surface">
-                        <input
-                          type="checkbox"
-                          checked={selectedTeamIds.includes(team.id)}
-                          onChange={() => toggleTeam(team.id)}
-                          className="h-3.5 w-3.5 rounded border-line accent-ink"
-                        />
-                        <span className="truncate">{team.name}</span>
-                      </label>
-                    ))}
-                  </div>
-
-                  {fixtureError ? (
-                    <div className="flex items-start gap-2 rounded-lg border border-red-200 bg-red-50 p-2.5 text-xs text-red-700">
-                      <AlertCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {fixtureError}
-                    </div>
-                  ) : null}
-                  {fixtureNotice ? (
-                    <div className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-xs text-emerald-800">
-                      <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                      {fixtureNotice}
-                    </div>
-                  ) : null}
-
-                  <div className="flex flex-wrap items-center gap-2">
-                    <button type="button" onClick={() => void buildRoundRobin(false)} className={buttonStyles({ variant: "outline", size: "sm" })}>
-                      <Shuffle className="h-4 w-4" />
-                      Round robin (once)
-                    </button>
-                    <button type="button" onClick={() => void buildRoundRobin(true)} className={buttonStyles({ variant: "outline", size: "sm" })}>
-                      <Shuffle className="h-4 w-4" />
-                      Double round robin
-                    </button>
-                    <div className="flex items-center gap-1.5 rounded-lg border border-line bg-white p-1">
-                      <input
-                        type="number"
-                        min={1}
-                        max={500}
-                        value={partialCount}
-                        onChange={(event) => setPartialCount(event.target.value)}
-                        aria-label="Number of partial fixtures"
-                        className="h-7 w-16 rounded-md border-0 bg-surface px-2 text-xs outline-none"
-                      />
-                      <button type="button" onClick={buildPartialFixtures} className={buttonStyles({ variant: "outline", size: "sm", className: "h-7 px-2.5 text-xs" })}>
-                        Auto-pick fixtures
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className="grid gap-2 rounded-xl border border-line bg-surface/60 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-                    <select value={manualHome} onChange={(event) => setManualHome(event.target.value)} aria-label="Manual fixture Team A" className={adminFieldClass}>
-                      <option value="">Team A</option>
-                      {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-                    </select>
-                    <select value={manualAway} onChange={(event) => setManualAway(event.target.value)} aria-label="Manual fixture Team B" className={adminFieldClass}>
-                      <option value="">Team B</option>
-                      {teams.map((team) => <option key={team.id} value={team.id}>{team.name}</option>)}
-                    </select>
-                    <input
-                      value={manualRound}
-                      onChange={(event) => setManualRound(event.target.value)}
-                      placeholder="Round (optional)"
-                      className={cn(adminFieldClass, "sm:w-32")}
-                    />
-                    <button type="button" onClick={handleAddManualFixture} className={buttonStyles({ variant: "outline", size: "sm" })}>
-                      <Plus className="h-4 w-4" />
-                      Add
-                    </button>
-                  </div>
-                </div>
-
-                <div className={cn(adminCardClass, "p-5")}>
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">
-                        Fixture list <span className="text-ink-soft">({fixtures.length})</span>
-                      </h2>
-                      <p className="mt-1 text-xs text-ink-soft">
-                        Save this list to reuse it later. Generating uses the current list even if unsaved.
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          if (fixtures.length === 0 || window.confirm("Clear all fixtures from this list?")) {
-                            setFixtures([]);
-                            setPreview(null);
-                          }
-                        }}
-                        disabled={fixtures.length === 0}
-                        className={buttonStyles({ variant: "outline", size: "sm" })}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                        Clear
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => void handleSaveFixtures()}
-                        disabled={savingFixtures || fixtures.length === 0}
-                        className={buttonStyles({ size: "sm" })}
-                      >
-                        {savingFixtures ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                        Save fixtures
-                      </button>
-                    </div>
-                  </div>
-
-                  {fixturesLoading ? (
-                    <div className="grid place-items-center p-8">
-                      <Loader2 className="h-5 w-5 animate-spin text-ink-soft" />
-                    </div>
-                  ) : fixtures.length === 0 ? (
-                    <div className="mt-5 rounded-xl border border-dashed border-line p-8 text-center">
-                      <ListChecks className="mx-auto h-7 w-7 text-ink-soft/60" />
-                      <p className="mt-3 text-sm font-medium">No fixtures yet</p>
-                      <p className="mt-1 text-xs text-ink-soft">Generate round-robin, auto-pick partial fixtures, or add manually.</p>
-                    </div>
-                  ) : (
-                    <>
-                      <div className="mt-4 max-h-[420px] space-y-1.5 overflow-y-auto pr-1">
-                        {fixtures.map((fixture, index) => (
-                          <div
-                            key={`${fixture.homeTeamId}-${fixture.awayTeamId}-${index}`}
-                            className="flex items-center gap-3 rounded-lg border border-line bg-white px-3 py-2"
-                          >
-                            <span className="w-7 shrink-0 text-[11px] font-semibold text-ink-soft tabular-nums">
-                              {index + 1}
-                            </span>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-xs font-semibold text-ink">
-                                {teamName(fixture.homeTeamId)} <span className="font-normal text-ink-soft">vs</span>{" "}
-                                {teamName(fixture.awayTeamId)}
-                              </p>
-                              {fixture.roundLabel ? (
-                                <p className="text-[10px] text-ink-soft">{fixture.roundLabel}</p>
-                              ) : null}
-                            </div>
-                            <button
-                              type="button"
-                              onClick={() => removeFixture(index)}
-                              className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-soft transition-colors hover:bg-red-50 hover:text-red-600"
-                              aria-label="Remove fixture"
-                            >
-                              <Trash2 className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                      <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
-                        {[...fixturesTeamSummary.entries()]
-                          .sort((a, b) => b[1] - a[1])
-                          .slice(0, 8)
-                          .map(([teamId, count]) => (
-                            <span key={teamId} className="rounded-md bg-surface px-2 py-1 text-[11px] text-ink-soft">
-                              {teamName(teamId)}: <strong className="text-ink">{count}</strong>
-                            </span>
-                          ))}
-                      </div>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      ) : null}
-
-      {/* Tab 3: Generate Schedule */}
-      {tab === "generate" ? (
-        <div className="space-y-5">
-          <div className={cn(adminCardClass, "space-y-4 p-5")}>
-            <div className="grid gap-4 lg:grid-cols-12 lg:items-end">
-              <div className="lg:col-span-5">
-                <label htmlFor="gen-tournament" className={adminLabelClass}>Tournament</label>
-                <select
-                  id="gen-tournament"
-                  value={selectedTournamentId}
-                  onChange={(event) => setSelectedTournamentId(event.target.value)}
-                  className={adminFieldClass}
-                >
-                  {tournaments.length === 0 ? <option value="">No tournaments found</option> : null}
-                  {tournaments.map((tournament) => (
-                    <option key={tournament.id} value={tournament.id}>{tournament.name}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="lg:col-span-7 flex flex-wrap gap-2 lg:justify-end">
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-soft">
-                  <ListChecks className="h-3.5 w-3.5" />
-                  {fixtures.length} fixture{fixtures.length === 1 ? "" : "s"}
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-soft">
-                  <Users className="h-3.5 w-3.5" />
-                  max 1 match / team / day
-                </span>
-                <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-3 py-2 text-xs text-ink-soft">
-                  <Clock className="h-3.5 w-3.5" />
-                  {rulesForm.matchDurationMinutes}m match · {rulesForm.slotGapMinutes}m gap
-                </span>
-              </div>
-            </div>
-
-            {selectedTournament ? (
-              <div className="grid gap-4 lg:grid-cols-12">
-                <div className="lg:col-span-7">
-                  <div className="flex items-center justify-between gap-2">
-                    <p className={adminLabelClass}>Ground bookings to use</p>
+                  <div className="flex gap-2">
                     <button
                       type="button"
-                      onClick={() => setSelectedBookingIds(compatibleBookings.map((booking) => booking.id))}
-                      className="text-[11px] font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+                      onClick={() => {
+                        resetPreview();
+                        setSelectedTeamIds(teams.map((team) => team.id));
+                      }}
+                      className="text-xs font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline"
                     >
                       Select all
                     </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        resetPreview();
+                        setSelectedTeamIds([]);
+                      }}
+                      className="text-xs font-medium text-ink-soft underline-offset-2 hover:text-ink hover:underline"
+                    >
+                      Clear
+                    </button>
                   </div>
-                  {compatibleBookings.length === 0 ? (
-                    <div className="rounded-xl border border-dashed border-line p-4 text-xs text-ink-soft">
-                      No available bookings for this tournament.{" "}
-                      <button type="button" onClick={() => setTab("bookings")} className="font-semibold text-ink underline">
-                        Add ground bookings
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="max-h-44 space-y-1.5 overflow-y-auto rounded-xl border border-line p-2">
-                      {compatibleBookings.map((booking) => (
-                        <label key={booking.id} className="flex cursor-pointer items-center gap-2.5 rounded-lg px-2 py-1.5 text-xs hover:bg-surface">
-                          <input
-                            type="checkbox"
-                            checked={selectedBookingIds.includes(booking.id)}
-                            onChange={() => toggleBookingSelection(booking.id)}
-                            className="h-3.5 w-3.5 rounded border-line accent-ink"
-                          />
-                          <span className="font-medium text-ink">{booking.groundName}</span>
-                          <span className="text-ink-soft">
-                            {formatDate(booking.date)} · {booking.startTime}–{booking.endTime}
-                          </span>
-                          {booking.tournamentName ? <span className="ml-auto text-[10px] text-ink-soft">{booking.tournamentName}</span> : null}
-                        </label>
-                      ))}
-                    </div>
-                  )}
                 </div>
-                <div className="lg:col-span-5 flex flex-col justify-end gap-2">
+                <div className="grid max-h-64 gap-1.5 overflow-y-auto rounded-xl border border-line p-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {teams.map((team) => (
+                    <label
+                      key={team.id}
+                      className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-xs text-ink hover:bg-surface"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={selectedTeamIds.includes(team.id)}
+                        onChange={() => toggleTeam(team.id)}
+                        className="h-3.5 w-3.5 rounded border-line accent-ink"
+                      />
+                      <span className="truncate">{team.name}</span>
+                    </label>
+                  ))}
+                </div>
+              </div>
+
+              <div className={cn(adminCardClass, "space-y-5 p-5")}>
+                <div>
+                  <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Match format</h2>
+                  <p className="mt-1 text-xs text-ink-soft">
+                    All league matches are generated automatically. Finals are added as TBD knockout matches.
+                  </p>
+                </div>
+
+                <div className="grid gap-2.5 md:grid-cols-3">
+                  {(
+                    [
+                      {
+                        value: "single" as const,
+                        title: "Once with every team",
+                        desc: "Single round robin — each team plays every other team once.",
+                      },
+                      {
+                        value: "double" as const,
+                        title: "Multiple (home & away)",
+                        desc: "Double round robin — each team plays every other team twice.",
+                      },
+                      {
+                        value: "custom" as const,
+                        title: "Custom matches per team",
+                        desc: "Choose how many matches each team should play; opponents repeat if needed.",
+                      },
+                    ] as const
+                  ).map((option) => (
+                    <label
+                      key={option.value}
+                      className={cn(
+                        "flex cursor-pointer items-start gap-2.5 rounded-xl border p-3 text-xs transition-colors",
+                        formatMode === option.value
+                          ? "border-ink bg-accent/20 text-ink"
+                          : "border-line bg-white text-ink hover:border-ink/30",
+                      )}
+                    >
+                      <input
+                        type="radio"
+                        name="schedule-format"
+                        checked={formatMode === option.value}
+                        onChange={() => {
+                          resetPreview();
+                          setFormatMode(option.value);
+                        }}
+                        className="mt-0.5 h-4 w-4 accent-ink"
+                      />
+                      <span>
+                        <span className="block text-sm font-semibold">{option.title}</span>
+                        <span className="mt-1 block leading-relaxed text-ink-soft">{option.desc}</span>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+
+                {formatMode === "custom" ? (
+                  <div className="max-w-xs">
+                    <label htmlFor="custom-matches-per-team" className={adminLabelClass}>
+                      Total matches a team can play
+                    </label>
+                    <input
+                      id="custom-matches-per-team"
+                      type="number"
+                      min={1}
+                      max={100}
+                      value={matchesPerTeam}
+                      onChange={(event) => {
+                        resetPreview();
+                        setMatchesPerTeam(event.target.value);
+                      }}
+                      className={adminFieldClass}
+                    />
+                    <p className="mt-1.5 text-[11px] text-ink-soft">
+                      Every team will play about this many league matches. Repeated opponents are allowed automatically.
+                    </p>
+                  </div>
+                ) : null}
+
+                <div className="grid gap-4 sm:grid-cols-2">
+                  <div>
+                    <label htmlFor="sched-finals" className={adminLabelClass}>
+                      Finals
+                    </label>
+                    <select
+                      id="sched-finals"
+                      value={finalsMode}
+                      onChange={(event) => {
+                        resetPreview();
+                        setFinalsMode(event.target.value as FinalsMode);
+                      }}
+                      className={adminFieldClass}
+                    >
+                      <option value="none">No finals</option>
+                      <option value="top2" disabled={selectedTeamCount < 2}>
+                        Final (Top 2 teams)
+                      </option>
+                      <option value="top4" disabled={selectedTeamCount < 4}>
+                        Semi-finals + Final (Top 4 teams)
+                      </option>
+                      <option value="top8" disabled={selectedTeamCount < 8}>
+                        Quarter-finals + Semi-finals + Final (Top 8 teams)
+                      </option>
+                    </select>
+                    <p className="mt-1.5 text-[11px] text-ink-soft">
+                      Finals are generated as TBD matches after the league stage and included in the total count.
+                    </p>
+                  </div>
+                  <div className="flex flex-col justify-center">
+                    <label className="flex items-start gap-2.5 rounded-xl border border-line bg-white p-3 text-sm text-ink">
+                      <input
+                        type="checkbox"
+                        checked={allowConsecutiveDays}
+                        onChange={(event) => {
+                          resetPreview();
+                          setAllowConsecutiveDays(event.target.checked);
+                        }}
+                        className="mt-0.5 h-4 w-4 rounded border-line accent-ink"
+                      />
+                      <span>
+                        <span className="block font-medium">Allow back-to-back days</span>
+                        <span className="mt-0.5 block text-[11px] leading-relaxed text-ink-soft">
+                          Example: a team can play on Saturday and Sunday. Turn off to keep one rest day between
+                          matches.
+                        </span>
+                      </span>
+                    </label>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                  <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Blackout dates are applied automatically for selected teams
+                    {activeBlackoutCount > 0
+                      ? ` — ${activeBlackoutCount} blackout date${activeBlackoutCount === 1 ? "" : "s"} will be avoided.`
+                      : "."}
+                  </span>
+                </div>
+
+                <div className="flex items-start gap-2 rounded-xl bg-surface p-3 text-xs text-ink-soft">
+                  <MapPin className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    Grounds are optional for now. Dates and times are suggested across the tournament window and grounds
+                    stay as “Ground TBD” so you can assign them later
+                    {compatibleBookings.length > 0
+                      ? ` (or they will use ${compatibleBookings.length} existing ground booking${compatibleBookings.length === 1 ? "" : "s"}).`
+                      : "."}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded-xl border border-line bg-white p-3">
+                    <p className="text-[11px] text-ink-soft">Teams</p>
+                    <p className="mt-0.5 font-display text-xl font-semibold text-ink">{selectedTeamCount}</p>
+                  </div>
+                  <div className="rounded-xl border border-line bg-white p-3">
+                    <p className="text-[11px] text-ink-soft">League matches</p>
+                    <p className="mt-0.5 font-display text-xl font-semibold text-ink">{leagueFixtures.length}</p>
+                    <p className="mt-0.5 text-[10px] text-ink-soft">{perTeamLabel}</p>
+                  </div>
+                  <div className="rounded-xl border border-line bg-white p-3">
+                    <p className="text-[11px] text-ink-soft">Finals</p>
+                    <p className="mt-0.5 font-display text-xl font-semibold text-ink">{finalFixtures.length}</p>
+                    <p className="mt-0.5 text-[10px] text-ink-soft">{finalsLabel}</p>
+                  </div>
+                  <div className="rounded-xl border border-ink/20 bg-accent/25 p-3">
+                    <p className="text-[11px] text-ink-soft">Total matches</p>
+                    <p className="mt-0.5 font-display text-xl font-semibold text-ink">{allFixtures.length}</p>
+                    <p className="mt-0.5 text-[10px] text-ink-soft">Including finals</p>
+                  </div>
+                </div>
+
+                {genError ? (
+                  <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+                    {genError}
+                  </div>
+                ) : null}
+
+                <div className="flex flex-wrap items-center gap-3">
                   <button
                     type="button"
                     onClick={() => void handleGenerate()}
-                    disabled={generating || fixtures.length === 0}
-                    className={buttonStyles({ size: "md", className: "w-full justify-center" })}
+                    disabled={generating || allFixtures.length === 0}
+                    className={buttonStyles({ size: "md", className: "justify-center" })}
                   >
                     {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                    {generating ? "Generating…" : "Start / Generate Schedule"}
+                    {generating ? "Generating…" : `Generate ${allFixtures.length} matches`}
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => setTab("fixtures")}
-                    className={buttonStyles({ variant: "outline", size: "sm", className: "w-full justify-center" })}
-                  >
-                    Edit fixtures & rules
-                  </button>
+                  <p className="text-xs text-ink-soft">
+                    Nothing is published yet. You will review and edit the schedule first.
+                  </p>
                 </div>
               </div>
-            ) : null}
+            </>
+          )}
+        </div>
+      ) : (
+        <div className="space-y-5">
+          <div className={cn(adminCardClass, "space-y-4 p-5")}>
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">
+                  {selectedTournament?.name ?? "Select a tournament"}
+                </h2>
+                <p className="mt-1 text-xs text-ink-soft">
+                  {selectedTeamCount} teams · {formatLabel} · {finalsLabel}
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => setTab("setup")}
+                  className={buttonStyles({ variant: "outline", size: "sm" })}
+                >
+                  Edit setup
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleGenerate()}
+                  disabled={generating || allFixtures.length === 0 || !selectedTournament}
+                  className={buttonStyles({ size: "sm" })}
+                >
+                  {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : preview ? <RefreshCw className="h-4 w-4" /> : <Play className="h-4 w-4" />}
+                  {generating ? "Generating…" : preview ? "Re-generate" : "Generate schedule"}
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap gap-2 text-xs text-ink-soft">
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                <ListChecks className="h-3.5 w-3.5" />
+                {allFixtures.length} total matches
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                <Users className="h-3.5 w-3.5" />
+                {selectedTeamCount} teams
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                <CalendarDays className="h-3.5 w-3.5" />
+                {activeBlackoutCount} blackout dates avoided
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                <Clock className="h-3.5 w-3.5" />
+                {allowConsecutiveDays ? "Back-to-back days allowed" : "Rest day between matches"}
+              </span>
+              <span className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5">
+                <MapPin className="h-3.5 w-3.5" />
+                {preview?.stats.groundless === false
+                  ? `${preview.stats.bookings} ground booking${preview.stats.bookings === 1 ? "" : "s"} used`
+                  : "Grounds TBD — assign later"}
+              </span>
+            </div>
 
             {genError ? (
               <div className="flex items-start gap-2.5 rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
@@ -1393,14 +1121,20 @@ export function AdminAutoSchedulingPage() {
                   <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
                   <div>
                     <p className="font-semibold">{publishedRun.count} matches published</p>
-                    <p className="text-xs text-emerald-800">They are now live on the Matches page and admin Calendar.</p>
+                    <p className="text-xs text-emerald-800">
+                      They are now live on the Matches page and admin Calendar.
+                    </p>
                   </div>
                 </div>
                 <div className="flex flex-wrap gap-2">
-                  <a href="/admin/calendar" className={buttonStyles({ variant: "outline", size: "sm" })}>
+                  <Link to="/admin/calendar" className={buttonStyles({ variant: "outline", size: "sm" })}>
                     <CalendarDays className="h-4 w-4" />
                     Open calendar
-                  </a>
+                  </Link>
+                  <Link to="/admin/matches" className={buttonStyles({ variant: "outline", size: "sm" })}>
+                    <ListChecks className="h-4 w-4" />
+                    Open matches
+                  </Link>
                   <button
                     type="button"
                     onClick={() => void handleUndoRun()}
@@ -1419,20 +1153,34 @@ export function AdminAutoSchedulingPage() {
             <div className="space-y-5">
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className={cn(adminCardClass, "p-4")}>
-                  <p className="text-xs text-ink-soft">Fixtures scheduled</p>
+                  <p className="text-xs text-ink-soft">Matches scheduled</p>
                   <p className="mt-1 font-display text-2xl font-semibold text-ink">
-                    {preview.stats.scheduled} <span className="text-base font-normal text-ink-soft">/ {preview.stats.fixtures}</span>
+                    {preview.stats.scheduled}{" "}
+                    <span className="text-base font-normal text-ink-soft">/ {preview.stats.fixtures}</span>
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-soft">Includes league + finals</p>
+                </div>
+                <div className={cn(adminCardClass, "p-4")}>
+                  <p className="text-xs text-ink-soft">Matches not placed</p>
+                  <p
+                    className={cn(
+                      "mt-1 font-display text-2xl font-semibold",
+                      preview.unplaced.length > 0 ? "text-amber-700" : "text-emerald-700",
+                    )}
+                  >
+                    {preview.unplaced.length}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-soft">
+                    {preview.unplaced.length > 0 ? "Check reasons below" : "Everything fits"}
                   </p>
                 </div>
                 <div className={cn(adminCardClass, "p-4")}>
-                  <p className="text-xs text-ink-soft">Available ground slots</p>
-                  <p className="mt-1 font-display text-2xl font-semibold text-ink">{preview.stats.slots}</p>
-                  <p className="text-[11px] text-ink-soft">from {preview.stats.bookings} booking{preview.stats.bookings === 1 ? "" : "s"}</p>
-                </div>
-                <div className={cn(adminCardClass, "p-4")}>
-                  <p className="text-xs text-ink-soft">Unplaced fixtures</p>
-                  <p className={cn("mt-1 font-display text-2xl font-semibold", preview.unplaced.length > 0 ? "text-amber-700" : "text-emerald-700")}>
-                    {preview.unplaced.length}
+                  <p className="text-xs text-ink-soft">Grounds</p>
+                  <p className="mt-1 font-display text-2xl font-semibold text-ink">
+                    {preview.stats.groundless ? "TBD" : preview.stats.bookings}
+                  </p>
+                  <p className="mt-1 text-[11px] text-ink-soft">
+                    {preview.stats.groundless ? "Assign later or edit before publishing" : "From saved ground bookings"}
                   </p>
                 </div>
               </div>
@@ -1441,11 +1189,14 @@ export function AdminAutoSchedulingPage() {
                 <div className="rounded-xl border border-amber-200 bg-amber-50 p-4">
                   <p className="flex items-center gap-2 text-sm font-semibold text-amber-900">
                     <AlertCircle className="h-4 w-4" />
-                    {preview.unplaced.length} fixture{preview.unplaced.length === 1 ? "" : "s"} could not be placed
+                    {preview.unplaced.length} match{preview.unplaced.length === 1 ? "" : "es"} could not be placed
                   </p>
                   <div className="mt-3 space-y-2">
                     {preview.unplaced.map((item, index) => (
-                      <div key={`${item.homeTeamId}-${item.awayTeamId}-${index}`} className="rounded-lg bg-white/70 px-3 py-2 text-xs">
+                      <div
+                        key={`${item.homeTeamId}-${item.awayTeamId}-${index}`}
+                        className="rounded-lg bg-white/70 px-3 py-2 text-xs"
+                      >
                         <p className="font-semibold text-amber-950">
                           {item.homeTeamName} vs {item.awayTeamName}
                         </p>
@@ -1457,31 +1208,46 @@ export function AdminAutoSchedulingPage() {
               ) : preview.scheduled.length > 0 ? (
                 <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm font-medium text-emerald-800">
                   <CheckCircle2 className="h-4 w-4" />
-                  All {preview.scheduled.length} fixtures fit without any rule conflicts.
+                  All {preview.scheduled.length} matches placed without conflicts. Review and edit anything below before
+                  publishing.
                 </div>
               ) : null}
 
               {preview.scheduled.length > 0 ? (
                 <div className={cn(adminCardClass, "p-5")}>
-                  <div className="flex flex-wrap items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h2 className="font-display text-lg font-semibold tracking-[-0.02em]">Schedule preview</h2>
-                      <p className="mt-1 text-xs text-ink-soft">Review before publishing. Publishing saves all matches together.</p>
+                      <p className="mt-1 text-xs text-ink-soft">
+                        Review the full schedule, adjust date/time/ground if needed, then publish. Nothing is live until
+                        you click publish.
+                      </p>
                     </div>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        onClick={() => void handleGenerate()}
-                        disabled={generating}
-                        className={buttonStyles({ variant: "outline", size: "sm" })}
-                      >
-                        {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-                        Re-generate
-                      </button>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <div className="flex rounded-full bg-surface p-1">
+                        {(
+                          [
+                            ["date", "By date"],
+                            ["team", "Team-wise"],
+                          ] as const
+                        ).map(([key, label]) => (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setPreviewView(key)}
+                            className={cn(
+                              "rounded-full px-3 py-1.5 text-xs font-semibold transition-colors",
+                              previewView === key ? "bg-ink text-white shadow-sm" : "text-ink-soft hover:text-ink",
+                            )}
+                          >
+                            {label}
+                          </button>
+                        ))}
+                      </div>
                       <button
                         type="button"
                         onClick={() => void handlePublish()}
-                        disabled={publishing}
+                        disabled={publishing || preview.scheduled.length === 0}
                         className={buttonStyles({ size: "sm" })}
                       >
                         {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />}
@@ -1490,43 +1256,214 @@ export function AdminAutoSchedulingPage() {
                     </div>
                   </div>
 
-                  <div className="mt-5 space-y-5">
-                    {previewByDate.map(([date, dayMatches]) => (
-                      <div key={date}>
-                        <div className="mb-2 flex items-center gap-2">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
-                            <CalendarDays className="h-3.5 w-3.5 text-ink-soft" />
-                            {fixtureDateLabel(date)}
-                          </span>
-                          <span className="text-[11px] text-ink-soft">· {dayMatches.length} match{dayMatches.length === 1 ? "" : "es"}</span>
+                  {previewView === "date" ? (
+                    <div className="mt-5 space-y-5">
+                      {previewByDate.map(([date, dayItems]) => (
+                        <div key={date}>
+                          <div className="mb-2 flex items-center gap-2">
+                            <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-ink">
+                              <CalendarDays className="h-3.5 w-3.5 text-ink-soft" />
+                              {formatScheduleDateTime(date)}
+                            </span>
+                            <span className="text-[11px] text-ink-soft">
+                              · {dayItems.length} match{dayItems.length === 1 ? "" : "es"}
+                            </span>
+                          </div>
+                          <div className="divide-y divide-line overflow-hidden rounded-xl border border-line">
+                            {dayItems.map(({ match, index }) => {
+                              if (editingIndex === index) {
+                                return (
+                                  <div
+                                    key={`${index}-${match.matchNumber}`}
+                                    className="grid gap-2 bg-surface/60 px-3 py-3 text-xs sm:grid-cols-[150px_110px_1fr_auto] sm:items-center"
+                                  >
+                                    <input
+                                      type="date"
+                                      value={editDraft.date}
+                                      onChange={(event) =>
+                                        setEditDraft((current) => ({ ...current, date: event.target.value }))
+                                      }
+                                      aria-label="Match date"
+                                      className={adminFieldClass}
+                                    />
+                                    <input
+                                      type="time"
+                                      value={editDraft.time}
+                                      onChange={(event) =>
+                                        setEditDraft((current) => ({ ...current, time: event.target.value }))
+                                      }
+                                      aria-label="Match time"
+                                      className={adminFieldClass}
+                                    />
+                                    <input
+                                      value={editDraft.location}
+                                      onChange={(event) =>
+                                        setEditDraft((current) => ({ ...current, location: event.target.value }))
+                                      }
+                                      placeholder="Ground / venue"
+                                      aria-label="Ground or venue"
+                                      className={adminFieldClass}
+                                    />
+                                    <div className="flex items-center gap-1.5">
+                                      <button
+                                        type="button"
+                                        onClick={() => saveEdit(index)}
+                                        className={buttonStyles({ size: "sm", className: "h-9 px-3" })}
+                                      >
+                                        Save
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => setEditingIndex(null)}
+                                        className={buttonStyles({ variant: "outline", size: "sm", className: "h-9 px-3" })}
+                                      >
+                                        Cancel
+                                      </button>
+                                    </div>
+                                  </div>
+                                );
+                              }
+                              return (
+                                <div
+                                  key={`${index}-${match.matchNumber}`}
+                                  className="grid gap-2 px-3 py-2.5 text-xs sm:grid-cols-[96px_1fr_1fr_auto_auto] sm:items-center"
+                                >
+                                  <span className="font-semibold text-ink tabular-nums">
+                                    {match.time} – {match.endTime}
+                                  </span>
+                                  <span className="font-semibold text-ink">
+                                    {match.homeTeamName}{" "}
+                                    <span className="font-normal text-ink-soft">vs</span> {match.awayTeamName}
+                                  </span>
+                                  <span className="flex items-center gap-1 text-ink-soft">
+                                    <MapPin className="h-3.5 w-3.5 shrink-0" />
+                                    {match.location?.trim() || "Ground TBD"}
+                                  </span>
+                                  <span className="text-[11px] text-ink-soft">
+                                    {match.matchNumber}
+                                    {match.roundLabel ? ` · ${match.roundLabel}` : ""}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => startEditing(index, match)}
+                                    aria-label={`Edit match ${match.matchNumber}`}
+                                    className="grid h-8 w-8 place-items-center rounded-lg text-ink-soft transition-colors hover:bg-surface-strong hover:text-ink"
+                                  >
+                                    <Pencil className="h-3.5 w-3.5" />
+                                  </button>
+                                </div>
+                              );
+                            })}
+                          </div>
                         </div>
-                        <div className="overflow-hidden rounded-xl border border-line">
-                          {dayMatches.map((match, index) => (
-                            <div
-                              key={`${match.scheduledAt}-${match.homeTeamId}-${match.awayTeamId}-${index}`}
-                              className={cn(
-                                "grid gap-2 px-3 py-2.5 text-xs sm:grid-cols-[90px_1fr_1fr_auto] sm:items-center",
-                                index > 0 && "border-t border-line",
-                              )}
-                            >
-                              <span className="font-semibold text-ink tabular-nums">{match.time} – {match.endTime}</span>
-                              <span className="font-semibold text-ink">
-                                {match.homeTeamName} <span className="font-normal text-ink-soft">vs</span> {match.awayTeamName}
-                              </span>
-                              <span className="flex items-center gap-1 text-ink-soft">
-                                <MapPin className="h-3.5 w-3.5" />
-                                {match.location}
-                              </span>
-                              <span className="text-[11px] text-ink-soft">
-                                {match.matchNumber}
-                                {match.roundLabel ? ` · ${match.roundLabel}` : ""}
-                              </span>
-                            </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="mt-5 space-y-4">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs text-ink-soft">
+                          Every team&apos;s complete schedule. Finals with TBD teams are listed separately below.
+                        </p>
+                        <select
+                          value={teamFilterView}
+                          onChange={(event) => setTeamFilterView(event.target.value)}
+                          aria-label="Filter team schedule"
+                          className={cn(adminFieldClass, "w-full sm:w-64")}
+                        >
+                          <option value="all">All teams</option>
+                          {teamSchedules.map((item) => (
+                            <option key={item.teamId} value={item.teamId}>
+                              {item.teamName}
+                            </option>
                           ))}
-                        </div>
+                        </select>
                       </div>
-                    ))}
-                  </div>
+
+                      {filteredTeamSchedules.length === 0 ? (
+                        <div className="rounded-xl border border-dashed border-line p-8 text-center text-sm text-ink-soft">
+                          No team-wise schedule entries for this filter.
+                        </div>
+                      ) : (
+                        <div className="overflow-x-auto rounded-xl border border-line">
+                          <table className="w-full min-w-[720px] text-left text-xs">
+                            <thead className="bg-surface text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                              <tr>
+                                <th className="px-4 py-2.5">Team</th>
+                                <th className="px-4 py-2.5">Opponent</th>
+                                <th className="px-4 py-2.5">Match #</th>
+                                <th className="px-4 py-2.5">Date &amp; time</th>
+                                <th className="px-4 py-2.5">Ground</th>
+                              </tr>
+                            </thead>
+                            <tbody className="divide-y divide-line">
+                              {filteredTeamSchedules.flatMap((section) =>
+                                section.rows.map((row, rowIndex) => (
+                                  <tr key={`${section.teamId}-${row.matchNumber}-${row.date}-${rowIndex}`} className="hover:bg-surface/50">
+                                    <td className="px-4 py-2.5 font-semibold text-ink">{section.teamName}</td>
+                                    <td className="px-4 py-2.5 text-ink">{row.opponent}</td>
+                                    <td className="px-4 py-2.5 text-ink-soft tabular-nums">
+                                      {row.matchNumber.replace(/^M/i, "")}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-ink whitespace-nowrap">
+                                      {formatScheduleDateTime(row.date, row.time)}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-ink-soft">{row.ground}</td>
+                                  </tr>
+                                )),
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+
+                      {finalMatches.length > 0 ? (
+                        <div>
+                          <h3 className="mb-2 text-xs font-semibold uppercase tracking-wide text-ink-soft">
+                            Finals (teams to be decided)
+                          </h3>
+                          <div className="overflow-x-auto rounded-xl border border-line">
+                            <table className="w-full min-w-[640px] text-left text-xs">
+                              <thead className="bg-surface text-[11px] font-semibold uppercase tracking-wide text-ink-soft">
+                                <tr>
+                                  <th className="px-4 py-2.5">Round</th>
+                                  <th className="px-4 py-2.5">Match #</th>
+                                  <th className="px-4 py-2.5">Teams</th>
+                                  <th className="px-4 py-2.5">Date &amp; time</th>
+                                  <th className="px-4 py-2.5">Ground</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-line">
+                                {finalMatches.map((match, index) => (
+                                  <tr key={`final-${match.matchNumber}-${index}`}>
+                                    <td className="px-4 py-2.5 font-semibold text-ink">
+                                      {match.roundLabel ?? "Final"}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-ink-soft tabular-nums">
+                                      {match.matchNumber.replace(/^M/i, "")}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-ink">
+                                      {match.homeTeamName} vs {match.awayTeamName}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-ink whitespace-nowrap">
+                                      {formatScheduleDateTime(match.date, match.time)}
+                                    </td>
+                                    <td className="px-4 py-2.5 text-ink-soft">
+                                      {match.location?.trim() || "Ground TBD"}
+                                    </td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      ) : null}
+
+                      <p className="text-[11px] text-ink-soft">
+                        Need to change a date, time or ground? Switch to <strong>By date</strong> and use the edit
+                        button on that match.
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : null}
             </div>
@@ -1535,14 +1472,23 @@ export function AdminAutoSchedulingPage() {
               <Sparkles className="mx-auto h-8 w-8 text-ink-soft/50" />
               <p className="mt-3 text-sm font-medium text-ink">Ready when you are</p>
               <p className="mx-auto mt-1 max-w-lg text-xs leading-relaxed text-ink-soft">
-                Select a tournament and its ground bookings above, then click Generate. The scheduler respects team
-                blackouts, one match per team per day, no ground switching, repeated-opponent settings, max matches per
-                team, ground gaps and existing matches from other tournaments.
+                Choose your teams and format in step 1, then generate the full schedule including finals. The
+                scheduler automatically respects team blackout dates and your back-to-back day setting. You can review
+                and adjust every match before publishing.
               </p>
+              <button
+                type="button"
+                onClick={() => void handleGenerate()}
+                disabled={generating || allFixtures.length === 0 || !selectedTournament}
+                className={buttonStyles({ size: "md", className: "mt-4 justify-center" })}
+              >
+                {generating ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
+                {generating ? "Generating…" : "Generate schedule"}
+              </button>
             </div>
           )}
         </div>
-      ) : null}
+      )}
     </div>
   );
 }

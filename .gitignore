@@ -19,10 +19,12 @@ dist-ssr
 coverage
 .vite
 client/public/sitemap.xml
-.neon
 .cfmigrate.json
 cf-export
 .opencode
 .agents
 skills-lock.json
 Datafrom new/
+service-account*.json
+services-account*.json
+backups/

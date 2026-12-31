@@ -25,7 +25,7 @@ function spawnNpm(args, cwd, stdio) {
 }
 
 function missingEnv() {
-  if (process.env.DATABASE_URL) return false;
+  if (process.env.FIREBASE_DATABASE_URL && process.env.FIREBASE_SERVICE_ACCOUNT) return false;
   return !existsSync(join(root, "server", ".env")) && !existsSync(join(root, ".env.local"));
 }
 
@@ -108,7 +108,7 @@ process.on("SIGTERM", () => stopChildren(0));
 
 if (missingEnv()) {
   console.error("[start] No database environment was found.");
-  console.error("[start] Create server/.env from server/.env.example, or run `neon env pull`");
+  console.error("[start] Create server/.env from server/.env.example with FIREBASE_* and CLOUDINARY_* values.");
   console.error("[start] to write .env.local, then try again.");
   process.exit(1);
 }

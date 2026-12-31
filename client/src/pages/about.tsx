@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 import {
   ArrowRight,
   Award,
@@ -68,7 +69,7 @@ function FounderPortrait() {
     <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border border-line bg-ink">
       {!imageFailed ? (
         <img
-          src="/images/about/ankit-shah.jpg"
+          src={cloudinaryAssetUrl("/images/about/ankit-shah.jpg")}
           alt="Ankit Shah, Founder and Director of Acticos Sports and Events"
           className="h-full w-full object-cover"
           onError={() => setImageFailed(true)}
@@ -153,7 +154,7 @@ export function AboutPage() {
           <Reveal className="lg:col-span-5">
             <div className="relative overflow-hidden rounded-3xl border border-line bg-ink">
               <img
-                src="/images/editorial/premium-cricket-tournament.jpg"
+                src={cloudinaryAssetUrl("/images/editorial/premium-cricket-tournament.jpg")}
                 alt="Batter playing a shot in a premium Acticos cricket tournament"
                 loading="lazy"
                 className="aspect-[4/5] w-full object-cover"

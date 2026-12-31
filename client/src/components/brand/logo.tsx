@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 
 export function Logo({
   className,
@@ -11,7 +12,7 @@ export function Logo({
 }) {
   return (
     <img
-      src={variant === "light" ? "/brand/acticos-sports-events-light.png" : "/brand/acticos-sports-events.png"}
+      src={variant === "light" ? cloudinaryAssetUrl("/brand/acticos-sports-events-light.png") : cloudinaryAssetUrl("/brand/acticos-sports-events.png")}
       alt="ACTICOS Sports and Events"
       width={1472}
       height={420}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 import { AlertCircle, ArrowLeft, CalendarDays } from "lucide-react";
 import { Link, useParams } from "react-router-dom";
 
@@ -35,7 +36,7 @@ export function NewsDetailPage() {
           publisher: {
             "@type": "SportsOrganization",
             name: "ACTICOS Sports and Events",
-            logo: { "@type": "ImageObject", url: "https://acticossportsandevents.com/brand/acticos-sports-events.png" },
+            logo: { "@type": "ImageObject", url: cloudinaryAssetUrl("https://acticossportsandevents.com/brand/acticos-sports-events.png") },
           },
         }
       : null,

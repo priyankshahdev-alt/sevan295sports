@@ -106,11 +106,15 @@ function shortDayLabel(date: Date): string {
   return new Intl.DateTimeFormat("en-IN", { day: "2-digit", month: "short" }).format(date);
 }
 
+function matchTeamsLabel(match: MatchSummary): string | null {
+  if (!match.homeTeamName && !match.awayTeamName) return null;
+  return `${match.homeTeamName ?? "TBC"} vs ${match.awayTeamName ?? "TBC"}`;
+}
+
 function fixtureTitle(match: MatchSummary): string {
+  const teams = matchTeamsLabel(match);
+  if (teams) return teams;
   if (match.title?.trim()) return match.title;
-  if (match.homeTeamName || match.awayTeamName) {
-    return `${match.homeTeamName ?? "TBC"} vs ${match.awayTeamName ?? "TBC"}`;
-  }
   return titleCase(match.entryType || "Match");
 }
 
@@ -128,7 +132,27 @@ function entryTone(entry: CalendarEntry): string {
   return "border-lime-200 bg-lime-50 text-lime-900";
 }
 
+function entryPriority(entry: CalendarEntry): number {
+  if (entry.kind === "match") return 0;
+  if (entry.kind === "booking") return 1;
+  if (entry.kind === "blackout") return 2;
+  return 3;
+}
+
+function entryDotClass(entry: CalendarEntry): string {
+  if (entry.kind === "match") {
+    if (entry.status === "live") return "bg-red-500";
+    if (entry.status === "completed") return "bg-emerald-500";
+    if (entry.status === "postponed" || entry.status === "cancelled") return "bg-slate-300";
+    return "bg-sky-500";
+  }
+  if (entry.kind === "blackout") return "bg-amber-400";
+  if (entry.kind === "booking") return "bg-violet-400";
+  return "bg-lime-500";
+}
+
 function entryTimeSort(entry: CalendarEntry): string {
+  if (entry.kind === "match") return entry.time ?? "99:99";
   if (entry.time) return entry.time;
   if (entry.kind === "blackout") return "00:01";
   if (entry.kind === "booking") return "00:02";
@@ -324,7 +348,12 @@ export function AdminCalendarPage() {
     }
 
     for (const list of map.values()) {
-      list.sort((a, b) => entryTimeSort(a).localeCompare(entryTimeSort(b)) || a.title.localeCompare(b.title));
+      list.sort(
+        (a, b) =>
+          entryPriority(a) - entryPriority(b) ||
+          entryTimeSort(a).localeCompare(entryTimeSort(b)) ||
+          a.title.localeCompare(b.title),
+      );
     }
     return map;
   }, [
@@ -439,26 +468,26 @@ export function AdminCalendarPage() {
 
       {/* Filters */}
       <div className={cn(adminCardClass, "space-y-3 p-4")}>
-        <div className="flex flex-wrap items-center gap-2">
-          <select value={tournamentFilter} onChange={(event) => setTournamentFilter(event.target.value)} className={adminSelectPillClass} aria-label="Filter by tournament">
+        <div className="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+          <select value={tournamentFilter} onChange={(event) => setTournamentFilter(event.target.value)} className={cn(adminSelectPillClass, "w-full min-w-0 sm:w-auto")} aria-label="Filter by tournament">
             <option value="all">All tournaments</option>
             {tournaments.map((tournament) => (
               <option key={tournament.id} value={tournament.id}>{tournament.name}</option>
             ))}
           </select>
-          <select value={teamFilter} onChange={(event) => setTeamFilter(event.target.value)} className={adminSelectPillClass} aria-label="Filter by team">
+          <select value={teamFilter} onChange={(event) => setTeamFilter(event.target.value)} className={cn(adminSelectPillClass, "w-full min-w-0 sm:w-auto")} aria-label="Filter by team">
             <option value="all">All teams</option>
             {teams.map((team) => (
               <option key={team.id} value={team.id}>{team.name}</option>
             ))}
           </select>
-          <select value={groundFilter} onChange={(event) => setGroundFilter(event.target.value)} className={adminSelectPillClass} aria-label="Filter by ground">
+          <select value={groundFilter} onChange={(event) => setGroundFilter(event.target.value)} className={cn(adminSelectPillClass, "w-full min-w-0 sm:w-auto")} aria-label="Filter by ground">
             <option value="all">All grounds</option>
             {groundOptions.map((ground) => (
               <option key={ground} value={ground}>{ground}</option>
             ))}
           </select>
-          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={adminSelectPillClass} aria-label="Filter by match status">
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)} className={cn(adminSelectPillClass, "w-full min-w-0 sm:w-auto")} aria-label="Filter by match status">
             <option value="all">All statuses</option>
             <option value="upcoming">Upcoming</option>
             <option value="live">Live</option>
@@ -467,7 +496,7 @@ export function AdminCalendarPage() {
             <option value="cancelled">Cancelled</option>
           </select>
           {activeFilterCount > 0 ? (
-            <button type="button" onClick={clearFilters} className={buttonStyles({ variant: "outline", size: "sm" })}>
+            <button type="button" onClick={clearFilters} className={cn(buttonStyles({ variant: "outline", size: "sm" }), "justify-center sm:justify-start")}>
               <FilterX className="h-3.5 w-3.5" />
               Clear
             </button>
@@ -510,48 +539,50 @@ export function AdminCalendarPage() {
 
       {/* Calendar shell */}
       <div className={cn(adminCardClass, "p-4 sm:p-5")}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex items-center gap-1.5">
-            <button
-              type="button"
-              onClick={() => move(-1)}
-              aria-label={view === "month" ? "Previous month" : "Previous week"}
-              className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink transition-colors hover:bg-surface"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => move(1)}
-              aria-label={view === "month" ? "Next month" : "Next week"}
-              className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink transition-colors hover:bg-surface"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setCursor(new Date());
-                setSelectedDay(null);
-              }}
-              className="h-9 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-surface"
-            >
-              Today
-            </button>
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center justify-between gap-2 md:justify-start">
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => move(-1)}
+                aria-label={view === "month" ? "Previous month" : "Previous week"}
+                className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink transition-colors hover:bg-surface"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => move(1)}
+                aria-label={view === "month" ? "Next month" : "Next week"}
+                className="grid h-9 w-9 place-items-center rounded-full border border-line bg-white text-ink transition-colors hover:bg-surface"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setCursor(new Date());
+                  setSelectedDay(null);
+                }}
+                className="h-9 rounded-full border border-line bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-surface"
+              >
+                Today
+              </button>
+            </div>
           </div>
 
-          <h2 className="text-center font-display text-xl font-semibold tracking-[-0.02em] text-ink sm:text-2xl">
+          <h2 className="order-first text-center font-display text-xl font-semibold tracking-[-0.02em] text-ink md:order-none md:min-w-0 md:flex-1 sm:text-2xl">
             {heading}
           </h2>
 
-          <div className="flex rounded-full bg-surface p-1">
+          <div className="grid grid-cols-3 rounded-full bg-surface p-1 md:flex">
             {(["month", "week", "list"] as const).map((item) => (
               <button
                 key={item}
                 type="button"
                 onClick={() => setView(item)}
                 className={cn(
-                  "rounded-full px-4 py-1.5 text-xs font-semibold capitalize transition-colors",
+                  "rounded-full px-3 py-1.5 text-xs font-semibold capitalize transition-colors sm:px-4",
                   view === item ? "bg-ink text-white shadow-sm" : "text-ink-soft hover:text-ink",
                 )}
               >
@@ -566,13 +597,13 @@ export function AdminCalendarPage() {
             <Loader2 className="h-6 w-6 animate-spin text-ink-soft" />
           </div>
         ) : view === "month" ? (
-          <div className="mt-5">
-            <div className="grid grid-cols-7 gap-1.5 px-1 pb-2">
+          <div className="mt-4 sm:mt-5">
+            <div className="grid grid-cols-7 gap-1 px-0.5 pb-1.5 sm:gap-1.5 sm:px-1 sm:pb-2">
               {WEEKDAYS.map((day) => (
                 <div
                   key={day}
                   className={cn(
-                    "text-center text-[10px] font-semibold uppercase tracking-[0.12em]",
+                    "truncate text-center text-[9px] font-semibold uppercase tracking-[0.06em] sm:text-[10px] sm:tracking-[0.12em]",
                     day === "Sun" || day === "Sat" ? "text-ink" : "text-ink-soft/70",
                   )}
                 >
@@ -580,7 +611,7 @@ export function AdminCalendarPage() {
                 </div>
               ))}
             </div>
-            <div className="grid grid-cols-7 gap-1.5">
+            <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
               {monthCells.map((date) => {
                 const key = toKey(date);
                 const inMonth = date.getMonth() === cursor.getMonth();
@@ -600,29 +631,49 @@ export function AdminCalendarPage() {
                       }
                     }}
                     className={cn(
-                      "flex min-h-[118px] cursor-pointer flex-col gap-1 rounded-2xl border p-1.5 text-left transition-colors sm:min-h-[134px] sm:p-2",
+                      "flex min-h-[74px] min-w-0 cursor-pointer flex-col gap-1 overflow-hidden rounded-xl border p-1 text-left transition-colors sm:min-h-[116px] sm:gap-1.5 sm:rounded-2xl sm:p-2",
                       inMonth ? "bg-white" : "bg-surface/50",
                       weekend && inMonth && !isToday && "bg-[#f5f9ef]",
                       weekend && !inMonth && "bg-[#f5f9ef]/60",
                       isToday ? "border-ink/30 bg-[#e5f0d9] shadow-sm" : "border-[#ecece7] hover:border-ink/20",
                     )}
                   >
-                    <div className="flex items-center justify-between gap-1">
+                    <div className="flex min-w-0 items-center justify-between gap-0.5">
                       <span
                         className={cn(
-                          "grid h-6 min-w-6 place-items-center rounded-full px-1 text-xs font-semibold tabular-nums",
+                          "grid h-5 min-w-5 place-items-center rounded-full px-1 text-[11px] font-semibold tabular-nums sm:h-6 sm:min-w-6 sm:text-xs",
                           isToday ? "bg-ink text-white" : inMonth ? "text-ink" : "text-ink-soft/45",
                         )}
                       >
                         {date.getDate()}
                       </span>
                       {isToday ? (
-                        <span className="text-[8px] font-bold uppercase tracking-[0.14em] text-ink-soft">Today</span>
+                        <span className="hidden truncate text-[8px] font-bold uppercase tracking-[0.12em] text-ink-soft sm:inline">Today</span>
                       ) : weekend && inMonth ? (
-                        <span className="text-[8px] font-semibold uppercase tracking-wide text-ink-soft/60">Weekend</span>
+                        <span className="hidden truncate text-[8px] font-semibold uppercase tracking-wide text-ink-soft/60 md:inline">Weekend</span>
                       ) : null}
                     </div>
-                    <div className={cn("flex min-w-0 flex-col gap-1", !inMonth && "opacity-55")}>
+
+                    {/* Mobile: compact event dots so the whole month stays readable. */}
+                    <div className={cn("flex min-w-0 flex-1 flex-col justify-end gap-1 sm:hidden", !inMonth && "opacity-55")}>
+                      {entries.length > 0 ? (
+                        <div className="flex flex-wrap items-center gap-0.5">
+                          {entries.slice(0, 4).map((entry) => (
+                            <span
+                              key={entry.id}
+                              className={cn("h-1.5 w-1.5 rounded-full", entryDotClass(entry))}
+                              title={`${entry.time ? `${entry.time} · ` : ""}${entry.title}`}
+                            />
+                          ))}
+                          {entries.length > 4 ? (
+                            <span className="text-[8px] font-bold leading-none text-ink-soft">+{entries.length - 4}</span>
+                          ) : null}
+                        </div>
+                      ) : null}
+                    </div>
+
+                    {/* Tablet/Desktop: readable entry chips, matches first. */}
+                    <div className={cn("hidden min-w-0 flex-1 flex-col gap-1 sm:flex", !inMonth && "opacity-55")}>
                       {entries.slice(0, 3).map((entry) => (
                         <div
                           key={entry.id}
@@ -635,6 +686,8 @@ export function AdminCalendarPage() {
                           {entry.kind === "blackout" ? <CalendarOff className="h-2.5 w-2.5 shrink-0" /> : null}
                           {entry.kind === "booking" ? <MapPin className="h-2.5 w-2.5 shrink-0" /> : null}
                           {entry.kind === "match" ? <Clock className="h-2.5 w-2.5 shrink-0 opacity-70" /> : null}
+                          {entry.kind === "tournament" ? <Trophy className="h-2.5 w-2.5 shrink-0 opacity-80" /> : null}
+                          {entry.kind === "event" ? <CalendarDays className="h-2.5 w-2.5 shrink-0 opacity-80" /> : null}
                           <span className="truncate">
                             {entry.time ? `${entry.time} ` : ""}
                             {entry.title}
@@ -649,10 +702,16 @@ export function AdminCalendarPage() {
                 );
               })}
             </div>
+            <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[10px] text-ink-soft sm:hidden">
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-sky-500" /> Match</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-amber-400" /> Blackout</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-violet-400" /> Booking</span>
+              <span className="inline-flex items-center gap-1.5"><span className="h-2 w-2 rounded-full bg-lime-500" /> Event / tournament</span>
+            </div>
           </div>
         ) : view === "week" ? (
-          <div className="mt-5 overflow-x-auto pb-2">
-            <div className="grid min-w-[880px] grid-cols-7 gap-2">
+          <div className="mt-4 pb-2 sm:mt-5 sm:overflow-x-auto">
+            <div className="grid grid-cols-1 gap-2 sm:min-w-[760px] sm:grid-cols-7">
               {weekDays.map((date) => {
                 const key = toKey(date);
                 const isToday = key === todayKey;
@@ -662,7 +721,7 @@ export function AdminCalendarPage() {
                   <div
                     key={key}
                     className={cn(
-                      "flex min-h-[380px] flex-col gap-2 rounded-2xl border p-2.5",
+                      "flex min-h-0 flex-col gap-2 rounded-2xl border p-2.5 sm:min-h-[340px]",
                       weekend ? "border-[#e4eed7] bg-[#f5f9ef]" : "border-[#ecece7] bg-white",
                       isToday && "border-ink/30 bg-[#e5f0d9] shadow-sm",
                     )}
@@ -842,6 +901,7 @@ export function AdminCalendarPage() {
                                   <span>Time TBA</span>
                                 )}
                                 {match?.entryType && match.entryType !== "match" ? <span>{titleCase(match.entryType)}</span> : null}
+                                {match?.title?.trim() && match.title.trim() !== entry.title ? <span>{match.title.trim()}</span> : null}
                                 {match?.matchNumber ? <span>{match.matchNumber}</span> : null}
                               </div>
                             </div>
@@ -905,12 +965,12 @@ export function AdminCalendarPage() {
               )}
             </div>
 
-            <div className="flex flex-wrap gap-2 border-t border-line px-5 py-4">
-              <Link to="/admin/matches" className={buttonStyles({ variant: "outline", size: "sm" })}>
+            <div className="grid grid-cols-2 gap-2 border-t border-line px-4 py-4 sm:flex sm:flex-wrap sm:px-5">
+              <Link to="/admin/matches" className={cn(buttonStyles({ variant: "outline", size: "sm" }), "justify-center")}>
                 <CalendarDays className="h-4 w-4" />
                 Manage matches
               </Link>
-              <Link to="/admin/auto-scheduling" className={buttonStyles({ variant: "outline", size: "sm" })}>
+              <Link to="/admin/auto-scheduling" className={cn(buttonStyles({ variant: "outline", size: "sm" }), "justify-center")}>
                 <Clock className="h-4 w-4" />
                 Auto scheduling
               </Link>

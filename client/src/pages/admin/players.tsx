@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from "react";
-import { AlertCircle, Download, Eye, Loader2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
+import { AlertCircle, Download, Eye, FilterX, Loader2, Pencil, Plus, Search, Trash2, Upload } from "lucide-react";
 
 import {
   AdminDateInput,
@@ -10,10 +10,11 @@ import {
   adminFilterTabClass,
   adminLabelClass,
   adminSearchClass,
+  adminSelectPillClass,
   adminTableHeadClass,
 } from "@/components/admin/admin-ui";
 import { adminButtonStyles as buttonStyles } from "@/components/admin/admin-ui";
-import { api, type Player, type PlayerInput, type Team } from "@/lib/api";
+import { api, type Player, type PlayerInput, type Team, type Tournament } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatDate, initials } from "@/lib/format";
 import { resizeImageFile } from "@/lib/image";
@@ -92,10 +93,13 @@ export function AdminPlayersPage() {
   const canManage = Boolean(user?.roles.some((role) => ["super_admin", "tournament_admin"].includes(role)));
   const [players, setPlayers] = useState<Player[]>([]);
   const [teams, setTeams] = useState<Team[]>([]);
+  const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [loading, setLoading] = useState(true);
   const [actionError, setActionError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [query, setQuery] = useState("");
+  const [tournamentFilter, setTournamentFilter] = useState("all");
+  const [teamFilter, setTeamFilter] = useState("all");
   const [tab, setTab] = useState<"registered" | "captains">("registered");
   const [modalOpen, setModalOpen] = useState(false);
   const [inspecting, setInspecting] = useState<Player | null>(null);
@@ -110,11 +114,16 @@ export function AdminPlayersPage() {
   useEffect(() => {
     let active = true;
     setLoading(true);
-    Promise.all([api.players().catch(() => []), api.teams().catch(() => [])])
-      .then(([nextPlayers, nextTeams]) => {
+    Promise.all([
+      api.players().catch(() => []),
+      api.teams().catch(() => []),
+      api.tournaments().catch(() => []),
+    ])
+      .then(([nextPlayers, nextTeams, nextTournaments]) => {
         if (!active) return;
         setPlayers(nextPlayers);
         setTeams(nextTeams);
+        setTournaments(nextTournaments);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -129,11 +138,43 @@ export function AdminPlayersPage() {
     [teams],
   );
   const isCaptain = (player: Player) => captainNames.has(player.name.trim().toLowerCase());
-  const captains = useMemo(() => players.filter((player) => captainNames.has(player.name.trim().toLowerCase())), [captainNames, players]);
+
+  const tournamentOptions = useMemo(() => {
+    const options = tournaments.map((tournament) => ({ id: tournament.id, name: tournament.name }));
+    const known = new Set(options.map((option) => option.id));
+    for (const player of players) {
+      if (player.tournamentId && !known.has(player.tournamentId)) {
+        known.add(player.tournamentId);
+        options.push({ id: player.tournamentId, name: player.tournamentName ?? "Untitled tournament" });
+      }
+    }
+    return options.sort((a, b) => a.name.localeCompare(b.name));
+  }, [players, tournaments]);
+
+  const teamOptions = useMemo(() => {
+    if (tournamentFilter === "all") return teams;
+    const eligibleTeamIds = new Set(
+      players.filter((player) => player.tournamentId === tournamentFilter).map((player) => player.teamId).filter(Boolean),
+    );
+    return teams.filter((team) => team.tournamentId === tournamentFilter || eligibleTeamIds.has(team.id));
+  }, [players, teams, tournamentFilter]);
+
+  const scopedPlayers = useMemo(() => {
+    return players.filter((player) => {
+      const matchesTournament = tournamentFilter === "all" || player.tournamentId === tournamentFilter;
+      const matchesTeam = teamFilter === "all" || player.teamId === teamFilter;
+      return matchesTournament && matchesTeam;
+    });
+  }, [players, teamFilter, tournamentFilter]);
+
+  const scopedCaptains = useMemo(
+    () => scopedPlayers.filter((player) => captainNames.has(player.name.trim().toLowerCase())),
+    [captainNames, scopedPlayers],
+  );
 
   const visible = useMemo(() => {
     const term = query.trim().toLowerCase();
-    const base = tab === "captains" ? captains : players;
+    const base = tab === "captains" ? scopedCaptains : scopedPlayers;
     if (!term) return base;
     return base.filter(
       (player) =>
@@ -143,7 +184,27 @@ export function AdminPlayersPage() {
         (player.teamName ?? "").toLowerCase().includes(term) ||
         (player.tournamentName ?? "").toLowerCase().includes(term),
     );
-  }, [captains, players, query, tab]);
+  }, [query, scopedCaptains, scopedPlayers, tab]);
+
+  const activeFilterCount = [tournamentFilter !== "all", teamFilter !== "all"].filter(Boolean).length;
+
+  const handleTournamentFilter = (value: string) => {
+    setTournamentFilter(value);
+    setTeamFilter((current) => {
+      if (current === "all") return current;
+      const team = teams.find((item) => item.id === current);
+      if (value === "all" || team?.tournamentId === value) return current;
+      const stillAvailable = players.some(
+        (player) => player.teamId === current && player.tournamentId === value,
+      );
+      return stillAvailable ? current : "all";
+    });
+  };
+
+  const clearFilters = () => {
+    setTournamentFilter("all");
+    setTeamFilter("all");
+  };
 
   const openCreate = () => {
     setEditing(null);
@@ -352,8 +413,8 @@ export function AdminPlayersPage() {
       <div className="mt-6 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div className="flex flex-wrap gap-2">
           {([
-            ["registered", "Registered Players", players.length],
-            ["captains", "Team Captains", captains.length],
+            ["registered", "Registered Players", scopedPlayers.length],
+            ["captains", "Team Captains", scopedCaptains.length],
           ] as const).map(([key, label, count]) => (
             <button
               key={key}
@@ -378,6 +439,45 @@ export function AdminPlayersPage() {
         </div>
       </div>
 
+      <div className="mt-3 grid gap-2 sm:flex sm:flex-wrap sm:items-center">
+        <select
+          value={tournamentFilter}
+          onChange={(event) => handleTournamentFilter(event.target.value)}
+          className={cn(adminSelectPillClass, "w-full sm:w-56")}
+          aria-label="Filter players by tournament"
+        >
+          <option value="all">All tournaments</option>
+          {tournamentOptions.map((tournament) => (
+            <option key={tournament.id} value={tournament.id}>
+              {tournament.name}
+            </option>
+          ))}
+        </select>
+        <select
+          value={teamFilter}
+          onChange={(event) => setTeamFilter(event.target.value)}
+          className={cn(adminSelectPillClass, "w-full sm:w-56")}
+          aria-label="Filter players by team"
+        >
+          <option value="all">All teams</option>
+          {teamOptions.map((team) => (
+            <option key={team.id} value={team.id}>
+              {team.name}
+            </option>
+          ))}
+        </select>
+        {activeFilterCount > 0 ? (
+          <button
+            type="button"
+            onClick={clearFilters}
+            className={cn(buttonStyles({ variant: "outline", size: "sm" }), "justify-center")}
+          >
+            <FilterX className="h-3.5 w-3.5" />
+            Clear filters
+          </button>
+        ) : null}
+      </div>
+
       {loading ? (
         <div className={cn("mt-5 flex items-center justify-center p-14 text-sm text-ink-soft", adminCardClass)}>
           <Loader2 className="mr-2 h-5 w-5 animate-spin text-ink" />
@@ -386,7 +486,9 @@ export function AdminPlayersPage() {
       ) : visible.length === 0 ? (
         <div className={cn("mt-5 p-12 text-center", adminCardClass)}>
           <p className="font-display text-xl font-bold text-ink">No players found</p>
-          <p className="mt-1.5 text-sm text-ink-soft">Try a different search or add a new player.</p>
+          <p className="mt-1.5 text-sm text-ink-soft">
+            {activeFilterCount > 0 ? "Try a different search, tournament or team filter." : "Try a different search or add a new player."}
+          </p>
         </div>
       ) : (
         <>
@@ -422,6 +524,9 @@ export function AdminPlayersPage() {
                       <p className="mt-0.5 truncate text-[11px] text-ink-soft">
                         {styleLabel(player.role)} · {player.teamName ?? "No team"}
                       </p>
+                      {player.tournamentName ? (
+                        <p className="truncate text-[11px] text-ink-soft">{player.tournamentName}</p>
+                      ) : null}
                     </div>
                   </div>
                   {canManage ? (

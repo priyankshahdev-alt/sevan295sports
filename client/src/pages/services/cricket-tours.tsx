@@ -1,4 +1,5 @@
 import { ArrowRight, ArrowUpRight, CheckCircle2 } from "lucide-react";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 import { Link } from "react-router-dom";
 
 import { PageHero } from "@/components/layout/page-hero";
@@ -14,11 +15,11 @@ const tourSlugs = ["domestic-cricket-tour", "international-cricket-tour"];
 
 const tourImages: Record<string, { src: string; alt: string }> = {
   "domestic-cricket-tour": {
-    src: "/images/service-covers/domestic-tour.jpg",
+    src: cloudinaryAssetUrl("/images/service-covers/domestic-tour.jpg"),
     alt: "Touring cricket squad resting by the boundary with kit bags and a team bus behind",
   },
   "international-cricket-tour": {
-    src: "/images/service-covers/international-tour.jpg",
+    src: cloudinaryAssetUrl("/images/service-covers/international-tour.jpg"),
     alt: "Cricket squad walking out at an overseas stadium with kit, plane and international flags",
   },
 };

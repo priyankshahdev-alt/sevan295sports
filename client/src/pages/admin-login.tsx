@@ -28,7 +28,7 @@ export function AdminLoginPage() {
     setError(null);
     const trimmedEmail = email.trim();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
-      setError("Enter a valid email address, for example admin@seven295sports.com.");
+      setError("Enter a valid email address, for example acticossports@gmail.com.");
       return;
     }
     if (!password) {
@@ -96,7 +96,7 @@ export function AdminLoginPage() {
               required
               value={email}
               onChange={(event) => setEmail(event.target.value)}
-              placeholder="admin@seven295sports.com"
+              placeholder="acticossports@gmail.com"
               autoComplete="email"
               className={fieldClass}
             />

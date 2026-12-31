@@ -1,4 +1,5 @@
 import { useRef } from "react";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 import { ArrowRight, Building2, MapPin, RadioTower, Trophy, type LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 
@@ -22,7 +23,7 @@ const pillars: CapabilityPillar[] = [
     number: "01",
     title: "Premium Cricket Tournaments",
     description: "Professionally managed open, corporate and community tournaments with structured formats and fixtures.",
-    image: "/images/editorial/premium-cricket-tournament.jpg",
+    image: cloudinaryAssetUrl("/images/editorial/premium-cricket-tournament.jpg"),
     imageAlt: "Premium cricket tournament in progress on a curated turf ground",
     icon: Trophy,
     to: "/tournaments",
@@ -31,7 +32,7 @@ const pillars: CapabilityPillar[] = [
     number: "02",
     title: "Corporate Sports Tournaments",
     description: "Turnkey corporate sporting events built for engagement, hospitality and team spirit.",
-    image: "/images/editorial/corporate-leagues.jpg",
+    image: cloudinaryAssetUrl("/images/editorial/corporate-leagues.jpg"),
     imageAlt: "Corporate cricket league teams huddled together before a match",
     icon: Building2,
     to: "/services/corporate-sports-events",
@@ -40,7 +41,7 @@ const pillars: CapabilityPillar[] = [
     number: "03",
     title: "End-to-end event services",
     description: "Strategic planning, venue coordination, officiating, hospitality and on-ground execution.",
-    image: "/images/editorial/end-to-end-event-services.jpg",
+    image: cloudinaryAssetUrl("/images/editorial/end-to-end-event-services.jpg"),
     imageAlt: "Floodlit cricket ground at sunset with stumps and ball ready for play",
     icon: MapPin,
     to: "/services",
@@ -49,7 +50,7 @@ const pillars: CapabilityPillar[] = [
     number: "04",
     title: "Broadcast, digital & sports tech",
     description: "In-house production, digital marketing and technology that extend every event.",
-    image: "/images/editorial/broadcast-digital.jpg",
+    image: cloudinaryAssetUrl("/images/editorial/broadcast-digital.jpg"),
     imageAlt: "Floodlit cricket stadium prepared for live broadcast production",
     icon: RadioTower,
     to: "/business-verticals",

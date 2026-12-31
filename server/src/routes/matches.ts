@@ -270,7 +270,7 @@ export async function collectScheduleIssues(
         if (normalizeGround(existingGroundLabel) !== newGround) continue;
         const existingStart = scheduleTimeMinutes(row.scheduledAt);
         if (existingStart === null) continue;
-        const existingEnd = existingStart + 90;
+        const existingEnd = existingStart + (tournament?.matchDurationMinutes ?? 90);
         if (newStart < existingEnd + gap && newEnd + gap > existingStart) {
           issues.push({
             type: "ground",

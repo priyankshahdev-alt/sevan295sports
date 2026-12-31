@@ -145,7 +145,14 @@ tournamentRoutes.get("/:idOrSlug", async (c) => {
   }
 
   const registeredTeams = await db
-    .select({ id: teams.id, name: teams.name, shortName: teams.shortName, city: teams.city, logoUrl: teams.logoUrl })
+    .select({
+      id: teams.id,
+      name: teams.name,
+      shortName: teams.shortName,
+      city: teams.city,
+      logoUrl: teams.logoUrl,
+      captainName: teams.captainName,
+    })
     .from(tournamentTeams)
     .innerJoin(teams, eq(tournamentTeams.teamId, teams.id))
     .where(and(eq(tournamentTeams.tournamentId, row.id), eq(tournamentTeams.status, "registered")))
@@ -543,15 +550,38 @@ tournamentRoutes.post(
     }
 
     if (payload.role === "captain") {
-      if (tournament.maxTeams) {
-        const approved = await db
-          .select({ teamId: tournamentTeams.teamId })
-          .from(tournamentTeams)
-          .where(and(eq(tournamentTeams.tournamentId, tournament.id), eq(tournamentTeams.status, "registered")))
-          .execute();
-        if (approved.length >= tournament.maxTeams) {
-          return c.json({ success: false, error: { message: "This tournament is full" } }, 409);
-        }
+      const registeredTeams = await db
+        .select({ teamId: tournamentTeams.teamId, name: teams.name, captainName: teams.captainName })
+        .from(tournamentTeams)
+        .innerJoin(teams, eq(tournamentTeams.teamId, teams.id))
+        .where(and(eq(tournamentTeams.tournamentId, tournament.id), eq(tournamentTeams.status, "registered")))
+        .execute();
+
+      const normalizedTeamName = payload.teamName.trim().toLowerCase();
+      if (registeredTeams.some((row) => row.name.trim().toLowerCase() === normalizedTeamName)) {
+        return c.json(
+          {
+            success: false,
+            error: { message: "A team with this name is already registered in this tournament. Join it as a Player instead." },
+          },
+          409,
+        );
+      }
+
+      // Check if tournament is full BEFORE checking captain rules
+      if (tournament.maxTeams && registeredTeams.length >= tournament.maxTeams) {
+        return c.json({ success: false, error: { message: "This tournament is full" } }, 409);
+      }
+
+      // A user may only captain one team per tournament.
+      const myCaptainTeam = registeredTeams.find(
+        (row) => row.captainName && row.captainName.trim().toLowerCase() === user.name.trim().toLowerCase(),
+      );
+      if (myCaptainTeam) {
+        return c.json(
+          { success: false, error: { message: `You are already the captain of ${myCaptainTeam.name} in this tournament.` } },
+          409,
+        );
       }
 
       const shortName =

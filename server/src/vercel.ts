@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 
 import { apiApp } from "./index.js";
 import { getServerBindings } from "./env.js";
+import { getFirebaseSetupStatus } from "./lib/firebase.js";
 
 /**
  * Vercel's Node.js runtime hands us a Node `IncomingMessage`/`ServerResponse`
@@ -11,6 +12,15 @@ import { getServerBindings } from "./env.js";
 type VercelRequest = IncomingMessage & {
   body?: unknown;
 };
+
+// Fail fast on cold start if Firebase credentials are missing; the API cannot
+// serve any request without them.
+const setup = getFirebaseSetupStatus();
+if (!setup.configured) {
+  console.error(
+    `[api] Firebase is not configured (${setup.error ?? setup.authMode}). Set FIREBASE_SERVICE_ACCOUNT (JSON or base64) and FIREBASE_DATABASE_URL.`,
+  );
+}
 
 function firstHeader(value: string | string[] | undefined): string | undefined {
   return Array.isArray(value) ? value[0] : value;

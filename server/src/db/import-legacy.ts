@@ -1,7 +1,6 @@
 import { eq } from "drizzle-orm";
 
-import { serverConfig } from "../config.js";
-import { createDb, createPool } from "./client.js";
+import { createDb } from "./client.js";
 import { leagues, news, siteSettings, tournaments, venues } from "./schema.js";
 
 const IMPORT_MARKER_KEY = "legacy_import_completed";
@@ -82,8 +81,7 @@ type LegacyNews = {
   createdAt: string;
 };
 
-const pool = createPool(serverConfig.databaseUrlUnpooled);
-const db = createDb(pool);
+const db = createDb();
 
 async function importLegacy() {
   const [legacyLeagues, legacyTournaments, legacyVenues, legacyNews] = await Promise.all([
@@ -204,5 +202,7 @@ try {
       .onConflictDoUpdate({ target: siteSettings.key, set: { value: new Date().toISOString() } });
   }
 } finally {
-  await pool.end();
+  const { getRtdb } = await import("../lib/firebase.js");
+  const db = getRtdb();
+  if (db) db.goOffline();
 }

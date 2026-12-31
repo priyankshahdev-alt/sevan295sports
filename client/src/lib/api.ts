@@ -123,6 +123,13 @@ export type RegisterInput = {
   role?: "player" | "team_manager" | "fan";
 };
 
+/** Tournament states that are still open for registration. */
+export const OPEN_TOURNAMENT_STATUSES = ["active", "live", "upcoming", "scheduled"] as const;
+
+export function isOpenTournamentStatus(status?: string | null): boolean {
+  return Boolean(status && (OPEN_TOURNAMENT_STATUSES as readonly string[]).includes(status.toLowerCase()));
+}
+
 export type Tournament = {
   id: string;
   organizationId: string | null;
@@ -181,6 +188,7 @@ export type TournamentTeam = {
   shortName: string;
   city: string;
   logoUrl: string | null;
+  captainName?: string | null;
 };
 
 export type TournamentDetail = Tournament & {
@@ -411,7 +419,11 @@ export type ScheduleFixture = {
 export type ScheduleFixtureInput = {
   homeTeamId: string;
   awayTeamId: string;
+  homeTeamName?: string;
+  awayTeamName?: string;
   roundLabel?: string | null;
+  roundOrder?: number;
+  stage?: "league" | "final";
 };
 
 export type SchedulePreviewResult = {
@@ -445,6 +457,7 @@ export type SchedulePreviewResult = {
     bookings: number;
     matchDurationMinutes: number;
     slotGapMinutes: number;
+    groundless?: boolean;
   };
   rules: {
     matchDurationMinutes: number;
@@ -1122,8 +1135,8 @@ export const api = {
     input: {
       tournamentId: string;
       matches: {
-        homeTeamId: string;
-        awayTeamId: string;
+        homeTeamId: string | null;
+        awayTeamId: string | null;
         scheduledAt: string;
         location: string;
         venueId?: string | null;

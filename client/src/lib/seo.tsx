@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 
 export const SITE_URL = "https://acticossportsandevents.com";
 export const SITE_NAME = "ACTICOS Sports and Events";
@@ -45,7 +46,7 @@ export function useSeo({
   title,
   description = DEFAULT_DESCRIPTION,
   path,
-  image = "/brand/acticos-sports-events.png",
+  image = cloudinaryAssetUrl("/brand/acticos-sports-events.png"),
   type = "website",
   noIndex = false,
   jsonLd = null,

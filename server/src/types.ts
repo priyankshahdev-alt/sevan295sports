@@ -1,11 +1,9 @@
-import type { Pool } from "pg";
-
 export type AiBinding = {
   run(model: string, inputs: Record<string, unknown>): Promise<unknown>;
 };
 
 export type Bindings = {
-  DB: Pool;
+  DB: unknown;
   AI?: AiBinding;
   JWT_SECRET: string;
   ENVIRONMENT?: string;
@@ -20,9 +18,6 @@ export type Bindings = {
   GMAIL_APP_PASSWORD?: string;
   MAIL_FROM?: string;
   CONTACT_NOTIFY_EMAIL?: string;
-  NEON_REALTIME_URL?: string;
-  NEON_REALTIME_SECRET?: string;
-  NEON_REALTIME_DATABASE?: string;
 };
 
 export type AuthUser = {

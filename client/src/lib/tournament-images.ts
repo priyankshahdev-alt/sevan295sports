@@ -1,21 +1,23 @@
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
+
 export const EDITORIAL_PHOTOS = {
-  heroStadium: "/images/editorial/hero_cricket_stadium_1796474531421.jpg",
-  tournamentPlanning: "/images/editorial/pillar_tournament_planning_1796474532138.jpg",
-  corporateCricket: "/images/editorial/pillar_corporate_cricket_1796474532385.jpg",
-  venueOperations: "/images/editorial/pillar_venue_operations_1796474532030.jpg",
-  awardsCeremony: "/images/editorial/pillar_awards_ceremony_1796474533700.jpg",
-  overseasTour: "/images/editorial/feature_overseas_tour_1796474534607.jpg",
+  heroStadium: cloudinaryAssetUrl("/images/editorial/hero_cricket_stadium_1796474531421.jpg"),
+  tournamentPlanning: cloudinaryAssetUrl("/images/editorial/pillar_tournament_planning_1796474532138.jpg"),
+  corporateCricket: cloudinaryAssetUrl("/images/editorial/pillar_corporate_cricket_1796474532385.jpg"),
+  venueOperations: cloudinaryAssetUrl("/images/editorial/pillar_venue_operations_1796474532030.jpg"),
+  awardsCeremony: cloudinaryAssetUrl("/images/editorial/pillar_awards_ceremony_1796474533700.jpg"),
+  overseasTour: cloudinaryAssetUrl("/images/editorial/feature_overseas_tour_1796474534607.jpg"),
 } as const;
 
 export const tournamentStickers: Record<string, string> = {
-  "icl": "/images/tournaments/stickers/InterCorporateLegue.png",
-  "icl-express": "/images/tournaments/stickers/theCorporateLegueXpress.png",
-  "scl": "/images/tournaments/stickers/SocietyChamptionsLeague.png",
-  "tcl": "/images/tournaments/stickers/thechampionslegue.png",
-  "tcl-xpress": "/images/tournaments/stickers/thechampionsLegueExpress.png",
-  "tdl": "/images/tournaments/stickers/ThedadsLeague.png",
-  "tml": "/images/tournaments/stickers/theMorningLeague.png",
-  "tnl": "/images/tournaments/stickers/theNightLeague.png",
+  "icl": cloudinaryAssetUrl("/images/tournaments/stickers/InterCorporateLegue.png"),
+  "icl-express": cloudinaryAssetUrl("/images/tournaments/stickers/theCorporateLegueXpress.png"),
+  "scl": cloudinaryAssetUrl("/images/tournaments/stickers/SocietyChamptionsLeague.png"),
+  "tcl": cloudinaryAssetUrl("/images/tournaments/stickers/thechampionslegue.png"),
+  "tcl-xpress": cloudinaryAssetUrl("/images/tournaments/stickers/thechampionsLegueExpress.png"),
+  "tdl": cloudinaryAssetUrl("/images/tournaments/stickers/ThedadsLeague.png"),
+  "tml": cloudinaryAssetUrl("/images/tournaments/stickers/theMorningLeague.png"),
+  "tnl": cloudinaryAssetUrl("/images/tournaments/stickers/theNightLeague.png"),
 };
 
 const stickerMatchers: { test: (text: string) => boolean; sticker: string }[] = [

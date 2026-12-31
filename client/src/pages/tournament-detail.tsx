@@ -10,7 +10,7 @@ import { buttonStyles } from "@/components/ui/button";
 import { Container } from "@/components/ui/container";
 import { EmptyState, SkeletonBlock } from "@/components/ui/states";
 import { useAuth } from "@/lib/auth";
-import { api, type Player, type TournamentDetail, type TournamentRegistration } from "@/lib/api";
+import { api, isOpenTournamentStatus, type Player, type TournamentDetail, type TournamentRegistration } from "@/lib/api";
 import { formatDateRange } from "@/lib/format";
 import { useSeo } from "@/lib/seo";
 import { tournamentImage, tournamentSticker } from "@/lib/tournament-images";
@@ -106,7 +106,11 @@ export function TournamentDetailPage() {
   const pending = registration?.status === "pending";
   const rejected = registration?.status === "rejected";
   const registered = alreadyRegistered || registration?.status === "approved";
-  const registrationClosed = tournament?.status === "completed" || tournament?.status === "archived";
+  const registrationClosed = Boolean(tournament && !isOpenTournamentStatus(tournament.status));
+  const myCaptainTeam = user
+    ? tournament?.teams.find((team) => team.captainName?.trim().toLowerCase() === user.name.trim().toLowerCase())
+    : undefined;
+  const tournamentFull = Boolean(tournament?.maxTeams && tournament.teams.length >= tournament.maxTeams);
 
   const handleRegister = async () => {
     if (!token || !tournament || !myTeamId) return;
@@ -275,7 +279,11 @@ export function TournamentDetailPage() {
               ) : !myTeamId ? (
                 <>
                   <p className="mt-2 text-sm text-ink-soft">
-                    Join as a <strong>Captain</strong> (create your team) or as a <strong>Player</strong> (join an existing squad).
+                    {myCaptainTeam
+                      ? `You are already the captain of ${myCaptainTeam.name} in this tournament. Join another squad as a Player.`
+                      : tournamentFull
+                        ? "This tournament is full. Join an existing squad as a Player."
+                        : "Join as a Captain (create your team) or as a Player (join an existing squad)."}
                   </p>
                   <button
                     type="button"
@@ -353,7 +361,7 @@ export function TournamentDetailPage() {
       <JoinTournamentModal
         open={joinModalOpen}
         onClose={() => setJoinModalOpen(false)}
-        tournament={tournament ? { id: tournament.id, slug: tournament.slug, name: tournament.name, teams: tournament.teams } : null}
+        tournament={tournament ? { id: tournament.id, slug: tournament.slug, name: tournament.name, maxTeams: tournament.maxTeams, teams: tournament.teams } : null}
         onSuccess={(result) => {
           setNotice(
             result.role === "captain"

@@ -24,7 +24,7 @@ function statusBadge(status: string) {
 export function AdminRegistrationsPage() {
   const { token } = useAuth();
   const [rows, setRows] = useState<TournamentRegistration[]>([]);
-  const [filter, setFilter] = useState<(typeof filters)[number]>("pending");
+  const [filter, setFilter] = useState<(typeof filters)[number]>("all");
   const [loading, setLoading] = useState(true);
   const [actionId, setActionId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);

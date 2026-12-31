@@ -14,6 +14,7 @@ interface JoinTournamentModalProps {
     id: string;
     slug: string;
     name: string;
+    maxTeams?: number | null;
     teams?: TournamentTeam[];
   } | null;
   excludeTournamentIds?: string[];
@@ -27,11 +28,12 @@ export function JoinTournamentModal({
   excludeTournamentIds = [],
   onSuccess,
 }: JoinTournamentModalProps) {
-  const { token } = useAuth();
+  const { token, user } = useAuth();
   const [role, setRole] = useState<"captain" | "player">("captain");
   const [tournaments, setTournaments] = useState<Tournament[]>([]);
   const [selectedSlug, setSelectedSlug] = useState(initialTournament?.slug ?? "");
   const [availableTeams, setAvailableTeams] = useState<TournamentTeam[]>(initialTournament?.teams ?? []);
+  const [selectedMaxTeams, setSelectedMaxTeams] = useState<number | null>(initialTournament?.maxTeams ?? null);
   const [loadingTeams, setLoadingTeams] = useState(false);
 
   const [teamName, setTeamName] = useState("");
@@ -51,13 +53,14 @@ export function JoinTournamentModal({
     if (initialTournament) {
       setSelectedSlug(initialTournament.slug);
       setAvailableTeams(initialTournament.teams ?? []);
+      setSelectedMaxTeams(initialTournament.maxTeams ?? null);
     } else {
       api
         .tournaments()
         .then((list) => {
           const excluded = new Set(excludeTournamentIds);
           const openList = list.filter(
-            (t) => t.status !== "completed" && t.status !== "cancelled" && !excluded.has(t.id),
+            (t) => t.status === "live" && !excluded.has(t.id),
           );
           setTournaments(openList);
           if (openList.length > 0) {
@@ -76,6 +79,7 @@ export function JoinTournamentModal({
     if (!open || !selectedSlug) return;
     if (initialTournament && initialTournament.slug === selectedSlug && initialTournament.teams) {
       setAvailableTeams(initialTournament.teams);
+      setSelectedMaxTeams(initialTournament.maxTeams ?? null);
       return;
     }
     setLoadingTeams(true);
@@ -83,12 +87,32 @@ export function JoinTournamentModal({
       .tournament(selectedSlug)
       .then((detail) => {
         setAvailableTeams(detail.teams ?? []);
+        setSelectedMaxTeams(detail.maxTeams ?? null);
       })
       .catch(() => {
         setAvailableTeams([]);
+        setSelectedMaxTeams(null);
       })
       .finally(() => setLoadingTeams(false));
   }, [open, selectedSlug, initialTournament]);
+
+  const normalizedUserName = user?.name?.trim().toLowerCase() ?? "";
+  const myCaptainTeam = normalizedUserName
+    ? availableTeams.find((team) => team.captainName?.trim().toLowerCase() === normalizedUserName)
+    : undefined;
+  const maxTeamsLimit =
+    initialTournament?.maxTeams ??
+    selectedMaxTeams ??
+    tournaments.find((t) => t.slug === selectedSlug)?.maxTeams ??
+    null;
+  const tournamentFull = Boolean(maxTeamsLimit && availableTeams.length >= maxTeamsLimit);
+  const captainDisabled = Boolean(myCaptainTeam) || tournamentFull;
+
+  useEffect(() => {
+    if (open && captainDisabled) {
+      setRole("player");
+    }
+  }, [open, captainDisabled]);
 
   if (!open) return null;
 
@@ -105,8 +129,8 @@ export function JoinTournamentModal({
       return;
     }
     try {
-      // Store a compact JPEG data URL so the image is persisted in Neon DB
-      // (teams.logo_url) as part of the team record.
+      // Store a compact JPEG data URL; the API uploads it to Cloudinary and
+      // persists only the resulting HTTPS URL in Firebase (teams.logoUrl).
       const resized = await resizeSquareImageFile(file, 400, 0.85);
       setTeamPhotoUrl(resized);
       setError(null);
@@ -125,9 +149,23 @@ export function JoinTournamentModal({
       setError("Please select a tournament.");
       return;
     }
-    if (role === "captain" && teamName.trim().length < 2) {
-      setError("Please enter a team name (at least 2 characters).");
-      return;
+    if (role === "captain") {
+      if (myCaptainTeam) {
+        setError(`You are already the captain of ${myCaptainTeam.name} in this tournament.`);
+        return;
+      }
+      if (tournamentFull) {
+        setError("This tournament is full. Join an existing team as a Player instead.");
+        return;
+      }
+      if (teamName.trim().length < 2) {
+        setError("Please enter a team name (at least 2 characters).");
+        return;
+      }
+      if (availableTeams.some((team) => team.name.trim().toLowerCase() === teamName.trim().toLowerCase())) {
+        setError("A team with this name is already registered in this tournament. Join it as a Player instead.");
+        return;
+      }
     }
     if (role === "player" && !selectedTeamId) {
       setError("Please select a team to join.");
@@ -215,20 +253,27 @@ export function JoinTournamentModal({
             <div className="mt-1.5 grid grid-cols-2 border border-line divide-x divide-line">
               <button
                 type="button"
+                disabled={captainDisabled}
                 onClick={() => {
                   setRole("captain");
                   setError(null);
                 }}
                 className={cn(
                   "px-4 py-3 text-left text-sm font-semibold transition",
-                  role === "captain"
-                    ? "bg-ink text-white"
-                    : "bg-white text-ink hover:bg-surface",
+                  captainDisabled
+                    ? "cursor-not-allowed bg-surface text-ink-soft/60"
+                    : role === "captain"
+                      ? "bg-ink text-white"
+                      : "bg-white text-ink hover:bg-surface",
                 )}
               >
                 <p className="leading-tight">Captain</p>
-                <p className={cn("mt-0.5 text-[11px] font-normal", role === "captain" ? "text-white/70" : "text-ink-soft")}>
-                  Create a new team
+                <p className={cn("mt-0.5 text-[11px] font-normal", role === "captain" && !captainDisabled ? "text-white/70" : "text-ink-soft")}>
+                  {myCaptainTeam
+                    ? "Already captain of a team"
+                    : tournamentFull
+                      ? "Tournament is full"
+                      : "Create a new team"}
                 </p>
               </button>
 
@@ -251,6 +296,19 @@ export function JoinTournamentModal({
                 </p>
               </button>
             </div>
+            {captainDisabled ? (
+              <p className="mt-2 border-l-2 border-ink bg-surface px-3 py-2 text-xs text-ink-soft">
+                {myCaptainTeam ? (
+                  <>
+                    You are already the captain of <strong>{myCaptainTeam.name}</strong> in this tournament. Join another team as a <strong>Player</strong>.
+                  </>
+                ) : (
+                  <>
+                    This tournament has reached its maximum number of teams. Join an existing team as a <strong>Player</strong>.
+                  </>
+                )}
+              </p>
+            ) : null}
           </div>
 
           {role === "captain" ? (
@@ -330,6 +388,7 @@ export function JoinTournamentModal({
                   {availableTeams.map((team) => (
                     <option key={team.id} value={team.id}>
                       {team.name} {team.city ? `(${team.city})` : ""}
+                      {team.captainName?.trim() ? ` — Captain: ${team.captainName.trim()}` : ""}
                     </option>
                   ))}
                 </select>

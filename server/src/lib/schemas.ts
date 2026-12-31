@@ -360,7 +360,11 @@ export const groundBookingUpdateSchema = groundBookingBase.partial();
 export const fixtureInputSchema = z.object({
   homeTeamId: z.string().min(1),
   awayTeamId: z.string().min(1),
+  homeTeamName: z.string().trim().max(120).optional(),
+  awayTeamName: z.string().trim().max(120).optional(),
   roundLabel: z.string().trim().max(80).nullish(),
+  roundOrder: z.number().int().min(0).max(10000).optional(),
+  stage: z.enum(["league", "final"]).optional(),
 });
 
 export const fixturesSaveSchema = z.object({
@@ -380,8 +384,8 @@ export const scheduleCommitSchema = z.object({
   matches: z
     .array(
       z.object({
-        homeTeamId: z.string().min(1),
-        awayTeamId: z.string().min(1),
+        homeTeamId: z.string().min(1).nullish(),
+        awayTeamId: z.string().min(1).nullish(),
         scheduledAt: z.string().min(4).max(40),
         location: z.string().trim().min(1).max(200),
         venueId: z.string().max(80).nullish(),

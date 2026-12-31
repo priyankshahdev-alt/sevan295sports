@@ -3,15 +3,9 @@ import { createServer } from "node:http";
 import express, { type Request as ExpressRequest, type Response as ExpressResponse } from "express";
 
 import { serverConfig } from "./config.js";
-import { createPool } from "./db/client.js";
-import { seedDatabase } from "./db/seed.js";
 import { assertSecureConfig, createBindings } from "./env.js";
 import { apiApp } from "./index.js";
-
-if (!serverConfig.databaseUrl) {
-  console.error("[api] DATABASE_URL is not set. Add the Neon connection string to server/.env.");
-  process.exit(1);
-}
+import { probeFirebase, getFirebaseSetupStatus } from "./lib/firebase.js";
 
 try {
   assertSecureConfig();
@@ -20,21 +14,28 @@ try {
   process.exit(1);
 }
 
-const pool = createPool(serverConfig.databaseUrl);
-
-try {
-  await pool.query("select 1");
-  if (serverConfig.autoSeed) {
-    const seeded = await seedDatabase(pool);
-    if (seeded) console.log("[api] Seeded base roles, accounts, venues and news.");
-  }
-} catch (error) {
-  console.error("[api] Could not connect to Neon Postgres.", error);
-  console.error("[api] Run `npm run db:migrate` in server/ to create the database schema.");
+// Startup check: the API needs Firebase RTDB read/write access.
+const status = getFirebaseSetupStatus();
+if (!status.configured) {
+  console.error(
+    `[api] Firebase is not configured (${status.error ?? status.authMode}). Add FIREBASE_SERVICE_ACCOUNT / FIREBASE_SERVICE_ACCOUNT_PATH.`,
+  );
   process.exit(1);
 }
 
-const env = createBindings(pool);
+const probe = await probeFirebase();
+if (!probe.ok) {
+  console.error("[api] Firebase Realtime Database is not reachable:", probe.error);
+  process.exit(1);
+}
+
+if (serverConfig.autoSeed) {
+  const { seedFirebase } = await import("./db/seed-rtdb.js");
+  const seeded = await seedFirebase();
+  if (seeded) console.log("[api] Seeded base roles, accounts and venues into Firebase.");
+}
+
+const env = createBindings();
 
 const app = express();
 app.disable("x-powered-by");
@@ -99,16 +100,6 @@ const server = createServer(app);
 
 server.listen(serverConfig.port, () => {
   console.log(`[api] Express server running at http://localhost:${serverConfig.port}`);
-  console.log("[api] Database: Neon Postgres");
+  console.log("[api] Database: Firebase Realtime Database");
+  console.log(`[api] Firebase: ${serverConfig.firebaseDatabaseUrl}`);
 });
-
-function shutdown() {
-  console.log("\n[api] Shutting down…");
-  server.close(() => {
-    void pool.end().finally(() => process.exit(0));
-  });
-  setTimeout(() => process.exit(0), 3000).unref();
-}
-
-process.on("SIGINT", shutdown);
-process.on("SIGTERM", shutdown);

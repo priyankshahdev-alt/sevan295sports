@@ -1,4 +1,5 @@
 import type { TournamentArtVariant } from "@/lib/home-data";
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
 
 export type Service = {
   slug: string;
@@ -41,7 +42,7 @@ export const services: Service[] = [
     tagline: "Turnkey management for corporate tournaments and team events.",
     description:
       "We provide a fully managed, turnkey solution for corporate sports tournaments, employee engagement programs, wellness initiatives, team-building activities, and large-scale corporate events. From concept and planning to seamless execution, our experienced team manages every operational detail.",
-    image: "/images/service-covers/corporate-sports.jpg",
+    image: cloudinaryAssetUrl("/images/service-covers/corporate-sports.jpg"),
     imageAlt: "Corporate cricket and multi-sport tournament collage with a team huddle on a floodlit ground",
     ctaLabel: "Plan a Corporate Event",
     highlights: [
@@ -100,7 +101,7 @@ export const services: Service[] = [
     tagline: "Sports, wellness and celebrations for residential societies, associations and neighbourhoods.",
     description:
       "From residential society leagues, association championships and business park festivals to family carnivals, wellness runs and cultural celebrations, we bring communities together through professionally managed events.",
-    image: "/images/service-covers/community-sports.jpg",
+    image: cloudinaryAssetUrl("/images/service-covers/community-sports.jpg"),
     imageAlt: "Community cricket match watched by neighbours with football and basketball activities alongside",
     ctaLabel: "Plan a Community Event",
     highlights: [
@@ -182,7 +183,7 @@ export const services: Service[] = [
     tagline: "Overseas tours — from flights to turf stadiums.",
     description:
       "Our International Cricket Tour package offers amateur, corporate, and academy squads the chance to travel overseas, experience playing on historical international pitches, and compete against foreign cricket clubs. We coordinate all logistics from flights to turf stadiums.",
-    image: "/images/service-covers/international-tour.jpg",
+    image: cloudinaryAssetUrl("/images/service-covers/international-tour.jpg"),
     imageAlt: "Cricket squad walking out at an overseas stadium with kit, plane and international flags",
     highlights: [
       "Matches in cricket hubs like UK, UAE, Sri Lanka, and Australia",
@@ -213,7 +214,7 @@ export const services: Service[] = [
     tagline: "Organized cricket tours and tournaments across India's cricketing cities.",
     description:
       "Our Domestic Cricket Tour packages bring structured tournament operations to leading cricketing cities including Mumbai, Pune, Goa, and Bangalore. Squads compete on quality turf grounds with certified umpires, custom jerseys, and full match-day hospitality.",
-    image: "/images/service-covers/domestic-tour.jpg",
+    image: cloudinaryAssetUrl("/images/service-covers/domestic-tour.jpg"),
     imageAlt: "Touring cricket squad resting by the boundary with kit bags and a team bus behind",
     highlights: [
       "Access to turf grounds and floodlit venues",
@@ -244,7 +245,7 @@ export const services: Service[] = [
     tagline: "Give your unused cricket kit a second innings.",
     description:
       "Donate Your Gear is our community programme that collects pre-loved cricket equipment and puts it back in the hands of young players who need it. We collect bats, pads, gloves, helmets, shoes and kit bags from individuals, clubs and corporates, then clean, repair and sort every item before handing it to academies, schools and grassroots teams. Every donation is documented, photographed and reported back so you can see exactly where your gear went.",
-    image: "/images/service-covers/donate-your-gear.jpg",
+    image: cloudinaryAssetUrl("/images/service-covers/donate-your-gear.jpg"),
     imageAlt: "A coach handing donated cricket batting gear to young players beside a box of equipment",
     ctaLabel: "Donate your gear",
     highlights: [
@@ -277,7 +278,7 @@ export const services: Service[] = [
     tagline: "Corporate meetings, incentive travel, conferences and exhibitions — planned and delivered end to end.",
     description:
       "From board meetings and leadership offsites to incentive travel, conferences and exhibitions, we manage venue sourcing, travel, production, branding, hospitality and on-ground operations under one accountable team.",
-    image: "/images/business-events/corporate-meetings.jpg",
+    image: cloudinaryAssetUrl("/images/business-events/corporate-meetings.jpg"),
     imageAlt: "Corporate conference and business event managed by ACTICOS Sports and Events",
     ctaLabel: "Plan a Business Event",
     highlights: [
@@ -324,8 +325,8 @@ export const businessEventServices: BusinessEventService[] = [
       "Board meetings, leadership gatherings, sales meets, corporate offsites and end-to-end business event management.",
     description:
       "From boardrooms and leadership summits to annual sales meets and corporate offsites, ACTICOS plans and delivers business events end to end. Venue sourcing, guest travel, staging, production, hospitality and on-ground execution are managed by one accountable team so every gathering reflects the standards of your organisation.",
-    image: "/images/business-events/corporate-meetings.jpg",
-    thumb: "/images/business-events/corporate-meetings-thumb.jpg",
+    image: cloudinaryAssetUrl("/images/business-events/corporate-meetings.jpg"),
+    thumb: cloudinaryAssetUrl("/images/business-events/corporate-meetings-thumb.jpg"),
     imageAlt: "Corporate leadership conference with a speaker on stage before a full delegation",
     highlights: [
       "Board meetings & leadership summits",
@@ -344,8 +345,8 @@ export const businessEventServices: BusinessEventService[] = [
       "Destination selection, hotels, flights, transportation, experiences, hospitality and group travel management in India and international destinations.",
     description:
       "Reward top performers and build lasting teams with thoughtfully designed incentive travel. We curate destinations, negotiate hotels and flights, manage group transfers, design local experiences and host every evening — whether the group is travelling within India or overseas.",
-    image: "/images/business-events/incentive-travel.jpg",
-    thumb: "/images/business-events/incentive-travel-thumb.jpg",
+    image: cloudinaryAssetUrl("/images/business-events/incentive-travel.jpg"),
+    thumb: cloudinaryAssetUrl("/images/business-events/incentive-travel-thumb.jpg"),
     imageAlt: "Outdoor destination incentive dinner with guests seated under palm trees at sunset",
     highlights: [
       "Destination selection & itinerary design",
@@ -364,8 +365,8 @@ export const businessEventServices: BusinessEventService[] = [
       "Venue planning, registrations, delegate management, AV, technical production, branding, hospitality and live operations.",
     description:
       "From single-track summits to multi-day industry conferences, we manage the entire delegate journey. Venue planning, online registrations, speaker coordination, stage design, AV and technical production, sponsor branding, hospitality and live show calling are delivered with precision.",
-    image: "/images/business-events/conference-management.jpg",
-    thumb: "/images/business-events/conference-management-thumb.jpg",
+    image: cloudinaryAssetUrl("/images/business-events/conference-management.jpg"),
+    thumb: cloudinaryAssetUrl("/images/business-events/conference-management-thumb.jpg"),
     imageAlt: "Industry conference panel discussion on a professionally produced stage",
     highlights: [
       "Venue planning & floor management",
@@ -384,8 +385,8 @@ export const businessEventServices: BusinessEventService[] = [
       "Exhibition planning, booth coordination, branding, production, exhibitor support, logistics and complete on-ground management.",
     description:
       "We bring exhibitors, brands and audiences together in spaces that work. From exhibition layout and stall design to booth fabrication, exhibitor onboarding, signage, logistics, security and on-ground operations, every detail is coordinated so exhibitors can focus on conversations that matter.",
-    image: "/images/business-events/exhibition-management.jpg",
-    thumb: "/images/business-events/exhibition-management-thumb.jpg",
+    image: cloudinaryAssetUrl("/images/business-events/exhibition-management.jpg"),
+    thumb: cloudinaryAssetUrl("/images/business-events/exhibition-management-thumb.jpg"),
     imageAlt: "Designed exhibition booths and visitors in a modern convention hall",
     highlights: [
       "Exhibition planning & floor layouts",
@@ -434,7 +435,7 @@ export const businessVerticals: BusinessVertical[] = [
       "Technical setup, graphics overlays and live scoreboards",
       "Commentary, video editing and post-event content",
     ],
-    image: "/images/verticals/acticast.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/acticast.jpg"),
     imageAlt: "ActiCAST multi-camera cricket broadcast production with live match coverage and on-air replay desk",
     ctaLabel: "Scope my broadcast",
     ctaEyebrow: "Broadcast brief",
@@ -459,7 +460,7 @@ export const businessVerticals: BusinessVertical[] = [
       "Player statistics, performance analytics and insights",
       "Teams, fixtures, points tables and tournament management",
     ],
-    image: "/images/verticals/actiscore.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/actiscore.jpg"),
     imageAlt: "ActiSCORE cricket scoring app showing a live match score, commentary and statistics on a phone",
     ctaLabel: "Set up live scoring",
     ctaEyebrow: "Scoring setup",
@@ -484,7 +485,7 @@ export const businessVerticals: BusinessVertical[] = [
       "Production, logistics and vendor management",
       "Hospitality, entertainment and on-ground execution",
     ],
-    image: "/images/verticals/actievents.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/actievents.jpg"),
     imageAlt: "ActiEVENTS corporate conference stage and event production collage",
     ctaLabel: "Brief our events team",
     ctaEyebrow: "Event brief",
@@ -509,7 +510,7 @@ export const businessVerticals: BusinessVertical[] = [
       "Sports infrastructure, academies, grounds and facilities",
       "Coaching programmes and season-long sports management",
     ],
-    image: "/images/verticals/actisports.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/actisports.jpg"),
     imageAlt: "ActiSPORTS collage of cricket, football and pickleball athletes, a trophy, and sports venues",
     ctaLabel: "Build my sports plan",
     ctaEyebrow: "Sports mandate",
@@ -531,38 +532,38 @@ export const sportsOffered: {
     name: "Cricket",
     audience: "Turf · Floodlit · Indoor",
     description: "Corporate sixes, society leagues, open tournaments and full season-long championships.",
-    image: "/images/verticals/actisports-cricket.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/actisports-cricket.jpg"),
     imageAlt: "Batter playing a shot during an ActiSPORTS cricket match",
   },
   {
     name: "Football",
     audience: "5-a-side · 7-a-side · Full pitch",
     description: "Corporate and community tournaments with fixtures, officials and match-day production.",
-    image: "/images/verticals/actisports-football.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/actisports-football.jpg"),
     imageAlt: "Five-a-side football match in progress on an ActiSPORTS turf ground",
   },
   {
     name: "Pickleball",
     audience: "Club · Society · Corporate",
     description: "Fast-format ladders, knockout draws and inter-community pickleball championships.",
-    image: "/images/verticals/actisports-pickleball.jpg",
+    image: cloudinaryAssetUrl("/images/verticals/actisports-pickleball.jpg"),
     imageAlt: "Doubles pickleball match at a floodlit indoor ActiSPORTS court",
   },
 ];
 
 export const clients: { name: string; logo: string; maxWidth: number; maxHeight: number }[] = [
-  { name: "Edifice Consultants", logo: "/images/clients/edifice-consultants.png", maxWidth: 260, maxHeight: 32 },
-  { name: "KPMG", logo: "/images/clients/kpmg.png", maxWidth: 180, maxHeight: 64 },
-  { name: "EY", logo: "/images/clients/ey.png", maxWidth: 140, maxHeight: 80 },
-  { name: "SEBI", logo: "/images/clients/sebi.png", maxWidth: 240, maxHeight: 64 },
-  { name: "Saregama", logo: "/images/clients/saregama.jpg", maxWidth: 170, maxHeight: 80 },
-  { name: "Axis Mutual Fund", logo: "/images/clients/axis-mutual-fund.png", maxWidth: 220, maxHeight: 48 },
-  { name: "Axis Bank", logo: "/images/clients/axis-bank.png", maxWidth: 200, maxHeight: 56 },
-  { name: "Union Bank of India", logo: "/images/clients/union-bank-of-india.jpg", maxWidth: 140, maxHeight: 96 },
-  { name: "Supreme Petrochem Ltd", logo: "/images/clients/supreme-petrochem.jpg", maxWidth: 220, maxHeight: 64 },
-  { name: "Trafigura", logo: "/images/clients/trafigura.png", maxWidth: 180, maxHeight: 48 },
-  { name: "Sony Pictures", logo: "/images/clients/sony-pictures.jpg", maxWidth: 130, maxHeight: 96 },
-  { name: "Accenture", logo: "/images/clients/accenture.png", maxWidth: 200, maxHeight: 56 },
+  { name: "Edifice Consultants", logo: cloudinaryAssetUrl("/images/clients/edifice-consultants.png"), maxWidth: 260, maxHeight: 32 },
+  { name: "KPMG", logo: cloudinaryAssetUrl("/images/clients/kpmg.png"), maxWidth: 180, maxHeight: 64 },
+  { name: "EY", logo: cloudinaryAssetUrl("/images/clients/ey.png"), maxWidth: 140, maxHeight: 80 },
+  { name: "SEBI", logo: cloudinaryAssetUrl("/images/clients/sebi.png"), maxWidth: 240, maxHeight: 64 },
+  { name: "Saregama", logo: cloudinaryAssetUrl("/images/clients/saregama.jpg"), maxWidth: 170, maxHeight: 80 },
+  { name: "Axis Mutual Fund", logo: cloudinaryAssetUrl("/images/clients/axis-mutual-fund.png"), maxWidth: 220, maxHeight: 48 },
+  { name: "Axis Bank", logo: cloudinaryAssetUrl("/images/clients/axis-bank.png"), maxWidth: 200, maxHeight: 56 },
+  { name: "Union Bank of India", logo: cloudinaryAssetUrl("/images/clients/union-bank-of-india.jpg"), maxWidth: 140, maxHeight: 96 },
+  { name: "Supreme Petrochem Ltd", logo: cloudinaryAssetUrl("/images/clients/supreme-petrochem.jpg"), maxWidth: 220, maxHeight: 64 },
+  { name: "Trafigura", logo: cloudinaryAssetUrl("/images/clients/trafigura.png"), maxWidth: 180, maxHeight: 48 },
+  { name: "Sony Pictures", logo: cloudinaryAssetUrl("/images/clients/sony-pictures.jpg"), maxWidth: 130, maxHeight: 96 },
+  { name: "Accenture", logo: cloudinaryAssetUrl("/images/clients/accenture.png"), maxWidth: 200, maxHeight: 56 },
 ];
 
 export const aboutValues: { title: string; description: string }[] = [
@@ -593,84 +594,84 @@ export const leadership = [
     name: "Ankit Shah",
     role: "Founder & Director",
     initials: "AS",
-    image: "/images/Team%20Members/ankit%20shah.png",
+    image: cloudinaryAssetUrl("/images/Team%20Members/ankit%20shah.png"),
     bio: "Oversees player and team relations, business development, corporate relations, sponsorships, strategic partnerships and overall business growth.",
   },
   {
     name: "Jatin Nirmal",
     role: "Head of Sports Operations",
     initials: "JN",
-    image: "/images/Team%20Members/Mr%20Jatin%20Nirmal.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Mr%20Jatin%20Nirmal.jpeg"),
     bio: "Oversees all core cricket operations, including match operations, scoring and statistics, and umpire and officials coordination. Responsible for smooth tournament execution, efficient match-day management, coordination with teams and officials, and professional standards across all sporting activities.",
   },
   {
     name: "Nikhil",
     role: "Head of Event Management",
     initials: "N",
-    image: "/images/Team%20Members/Mr%20Deepak%20Karkera.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Mr%20Deepak%20Karkera.jpeg"),
     bio: "Oversees end-to-end event management, including venue selection, ground operations, event coordination, logistics, vendor management, hospitality and guest relations. Responsible for seamless event execution, efficient resource management and a professional experience for clients, partners and guests.",
   },
   {
     name: "Ganesh Salkar",
     role: "Head of Broadcasting",
     initials: "GS",
-    image: "/images/Team%20Members/Mr%20Ganesh%20Salkar.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Mr%20Ganesh%20Salkar.jpeg"),
     bio: "Oversees broadcasting and media production, including the broadcast team, technical setup, live streaming, camera operations, video editing, graphics overlays, scoreboard integration and commentary and presentation teams. Responsible for high-quality live broadcasts, seamless technical execution and a professional viewing experience.",
   },
   {
     name: "Meet Sagar",
     role: "Head of Marketing",
     initials: "MS",
-    image: "/images/Team%20Members/Mr%20Meet%20Sagar.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Mr%20Meet%20Sagar.jpeg"),
     bio: "Oversees marketing and brand development, including digital marketing, social media, content strategy, graphic design, creative development, video content and brand and sponsorship management, creating impactful campaigns and building brand partnerships.",
   },
   {
     name: "Vaishali Sawant",
     role: "Finance Manager",
     initials: "VK",
-    image: "/images/Team%20Members/Ms%20Vaishali%20Sawant.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Ms%20Vaishali%20Sawant.jpeg"),
     bio: "Oversees financial planning, budgeting, accounting, payments, expense management and financial reporting, ensuring effective financial control and smooth financial operations across the organisation.",
   },
   {
     name: "Bhoomika",
     role: "HR & Administration Manager",
     initials: "B",
-    image: "/images/Team%20Members/Ms%20Bhoomika.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Ms%20Bhoomika.jpeg"),
     bio: "Oversees recruitment, employee management, staff coordination, attendance, administrative operations and internal policies, ensuring smooth workforce management and efficient day-to-day organisational administration.",
   },
   {
     name: "Het Patel",
     role: "Sports Development Executive",
     initials: "HP",
-    image: "/images/Team%20Members/het%20patel.jpg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/het%20patel.jpg"),
     bio: "Supports player pathways, coaching coordination and grassroots cricket development across ACTICOS programmes. Works closely with teams, academies and coaches to organise development sessions, track player progress and create more opportunities for emerging talent.",
   },
   {
     name: "Tanvi Bhatt",
     role: "Content & Communications Executive",
     initials: "TB",
-    image: "/images/Team%20Members/tanvi%20bhatt.jpg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/tanvi%20bhatt.jpg"),
     bio: "Supports digital content, social platforms and online match updates across ACTICOS tournaments and events. Helps plan and publish engaging content, coordinate announcements and keep players and fans informed with timely, clear communication.",
   },
   {
     name: "Neha Kharwar",
     role: "Creative Designer",
     initials: "NK",
-    image: "/images/Team%20Members/neha%20kharwar.jpg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/neha%20kharwar.jpg"),
     bio: "Creates visual assets, branding and creative concepts for ACTICOS tournaments, events and media campaigns. Works across social creatives, event branding and match-day designs to keep every tournament looking consistent, fresh and professional.",
   },
   {
     name: "Dr. Nidhi Shah",
     role: "Head-Sports Science & Athlete Wellness",
     initials: "DN",
-    image: "/images/Team%20Members/dr%20nidhi.png",
+    image: cloudinaryAssetUrl("/images/Team%20Members/dr%20nidhi.png"),
     bio: "Advises on player wellness, safety and care standards across ACTICOS tournaments and community programmes. Works with the operations team to promote healthy participation, injury awareness and a supportive environment for players of all ages.",
   },
   {
     name: "Shon Fernandes",
     role: "Developer",
     initials: "SF",
-    image: "/images/Team%20Members/Shon%20Fernandes.jpeg",
+    image: cloudinaryAssetUrl("/images/Team%20Members/Shon%20Fernandes.jpeg"),
     bio: "Builds and maintains digital products, platform tools and technical experiences for ACTICOS teams and players.",
   },
 ];

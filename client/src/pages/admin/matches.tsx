@@ -1,3 +1,5 @@
+import { cloudinaryAssetUrl } from "@/lib/cloudinary";
+
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   AlertCircle,
@@ -559,7 +561,7 @@ export function AdminMatchesPage() {
           resolve(canvas.toDataURL("image/png"));
         };
         image.onerror = () => resolve(null);
-        image.src = "/brand/acticos-sports-events-light.png";
+        image.src = cloudinaryAssetUrl("/brand/acticos-sports-events-light.png");
       });
 
       const doc = new jsPDF({ orientation: "landscape", unit: "pt", format: "a4" });
