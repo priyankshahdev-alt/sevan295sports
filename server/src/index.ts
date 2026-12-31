@@ -24,6 +24,7 @@ import { tournamentRoutes } from "./routes/tournaments.js";
 import { userRoutes } from "./routes/users.js";
 import { venueRoutes } from "./routes/venues.js";
 import { verifyRoutes } from "./routes/verify.js";
+import { getFirebaseSetupStatus } from "./lib/firebase.js";
 import type { AppEnv } from "./types.js";
 
 const app = new Hono<AppEnv>();
@@ -56,16 +57,22 @@ app.use(
   }),
 );
 
-app.get("/api/health", (c) =>
-  c.json({
+app.get("/api/health", (c) => {
+  const firebase = getFirebaseSetupStatus();
+  return c.json({
     success: true,
     data: {
       status: "ok",
       service: "seven295sports-api",
+      firebase: {
+        configured: firebase.configured,
+        authMode: firebase.authMode,
+        ...(firebase.error ? { error: firebase.error } : {}),
+      },
       time: new Date().toISOString(),
     },
-  }),
-);
+  });
+});
 
 app.route("/api/auth", authRoutes);
 app.route("/api/chat", chatRoutes);

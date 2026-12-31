@@ -42,7 +42,8 @@ type ServiceAccountJson = {
 function toServiceAccount(parsed: ServiceAccountJson): ServiceAccount {
   const projectId = parsed.projectId ?? parsed.project_id;
   const clientEmail = parsed.clientEmail ?? parsed.client_email;
-  const privateKey = parsed.privateKey ?? parsed.private_key;
+  const rawPrivateKey = parsed.privateKey ?? parsed.private_key;
+  const privateKey = rawPrivateKey?.replace(/\\n/g, "\n");
   if (!projectId || !clientEmail || !privateKey) {
     throw new Error("Firebase service account JSON is missing project_id, client_email, or private_key.");
   }
@@ -50,8 +51,12 @@ function toServiceAccount(parsed: ServiceAccountJson): ServiceAccount {
 }
 
 function parseServiceAccountFromEnv(): ServiceAccount | null {
-  const raw = serverConfig.firebaseServiceAccount?.trim();
+  let raw = serverConfig.firebaseServiceAccount?.trim();
   if (!raw) return null;
+
+  if ((raw.startsWith("'") && raw.endsWith("'")) || (raw.startsWith('"') && raw.endsWith('"'))) {
+    raw = raw.slice(1, -1).trim();
+  }
 
   const candidates = [raw];
   if (!raw.startsWith("{")) {
